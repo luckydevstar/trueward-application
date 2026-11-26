@@ -527,8 +527,15 @@ export function ResumeBuilder({
     if (parsed.kind !== "ok") return;
     setDownloading(true);
     try {
-      const saved = await downloadResumePdf(parsed.document, style, template);
-      if (saved) message.success("Resume downloaded.");
+      const outcome = await downloadResumePdf(parsed.document, style, template);
+      if (outcome === "saved") message.success("Resume saved.");
+      else if (outcome === "downloaded") message.success("Resume downloaded.");
+      else if (outcome === "redirected") {
+        message.warning(
+          "Couldn't write to the file you picked. It may be open in another app or in a folder that's syncing. Saved it to your Downloads folder instead.",
+          6,
+        );
+      }
     } catch (error) {
       message.error(
         error instanceof Error ? error.message : "Could not create the PDF.",

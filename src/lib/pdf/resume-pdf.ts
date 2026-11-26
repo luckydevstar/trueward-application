@@ -1524,58 +1524,100 @@ export function saveBlob(blob: Blob, fileName: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+/** How a download ended, so the caller can say where the file went. */
+export type DownloadOutcome =
+  /** Written into the file the user picked. */
+  | "saved"
+  /** Handed to the browser's ordinary download. */
+  | "downloaded"
+  /** The picked file couldn't be written, so it went to the ordinary download instead. */
+  | "redirected"
+  /** The user closed the picker. Not an error and must not surface as one. */
+  | "cancelled";
+
+type SaveWritable = {
+  write: (data: Blob) => Promise<void>;
+  close: () => Promise<void>;
+  abort?: () => Promise<void>;
+};
+
+type SaveHandle = {
+  createWritable: () => Promise<SaveWritable>;
+  getFile?: () => Promise<File>;
+  /** Chromium-only, so optional. */
+  remove?: () => Promise<void>;
+};
+
+type SavePicker = (options: {
+  suggestedName: string;
+  types: Array<{ description: string; accept: Record<string, string[]> }>;
+}) => Promise<SaveHandle>;
+
+/** Pauses between attempts at the picked file, for a lock that clears by itself. */
+const WRITE_RETRY_MS = [400, 1200];
+
+/**
+ * One attempt at writing the PDF into the picked file, true when it landed.
+ * close() resolving means Chrome moved the finished copy into place; the size
+ * read back is what catches a write that came out empty anyway. A file that
+ * can't be read back is taken as written; only a wrong size counts against it.
+ */
+async function writeInto(handle: SaveHandle, blob: Blob): Promise<boolean> {
+  let writable: SaveWritable | null = null;
+  try {
+    writable = await handle.createWritable();
+    await writable.write(blob);
+    await writable.close();
+    writable = null;
+    const written = await handle.getFile?.().catch(() => null);
+    return !written || written.size === blob.size;
+  } catch {
+    // Drops the swap copy Chrome was writing into.
+    await writable?.abort?.().catch(() => {});
+    return false;
+  }
+}
+
 /**
  * Builds the PDF and hands it to the user.
  *
  * Prefers showSaveFilePicker where available (Chromium) so the user picks the
- * destination, falling back to pdf.save() elsewhere. Returns false when the
- * user cancels the picker, which is not an error and must not surface as one.
+ * destination, falling back to pdf.save() elsewhere.
  *
- * Writing into the chosen file can fail after the user has picked it — most
- * often Chrome's InvalidStateError, "an operation that depends on state
- * cached in an interface object was made but the state had changed since it
- * was read from disk", when the file changes underneath the write: open in
- * another app, overwritten meanwhile, or in a folder a sync client (Google
- * Drive, iCloud, Dropbox) is updating. The PDF is fine; only that file isn't.
- * So any failure other than cancelling discards the half-written copy and
- * downloads the PDF the ordinary way, and the user still gets it.
+ * Chrome creates the picked file the moment it is chosen, and empties it if it
+ * already existed. The PDF is written to a swap file beside it and moved over
+ * that empty file by close(). So when the write fails, the picked file is
+ * left at 0 bytes. The usual failure is Chrome's InvalidStateError, "an
+ * operation that depends on state cached in an interface object was made but
+ * the state had changed since it was read from disk". It is Chrome's catch-all
+ * for a file error: the file is open in another app, or a sync client (Google
+ * Drive, iCloud, Dropbox) has the folder busy.
+ *
+ * Such a lock often clears within a second, so the write is retried. If every
+ * attempt fails, the empty file is removed so it isn't mistaken for the resume
+ * (only while it is still empty), and the PDF goes to the ordinary download.
  */
 export async function downloadResumePdf(
   doc: ResumeDocument,
   style: ResumeStyle = {},
   template = "banner",
-): Promise<boolean> {
+): Promise<DownloadOutcome> {
   const pdf = await newResumePdf(style, template);
   renderResumePdf(pdf, doc, style, template);
 
   const fileName = resumeFileName(doc);
 
-  const savePicker = (
-    window as unknown as {
-      showSaveFilePicker?: (options: {
-        suggestedName: string;
-        types: Array<{
-          description: string;
-          accept: Record<string, string[]>;
-        }>;
-      }) => Promise<{
-        createWritable: () => Promise<{
-          write: (data: Blob) => Promise<void>;
-          close: () => Promise<void>;
-          abort?: () => Promise<void>;
-        }>;
-      }>;
-    }
-  ).showSaveFilePicker;
+  const savePicker = (window as unknown as { showSaveFilePicker?: SavePicker })
+    .showSaveFilePicker;
 
   if (!savePicker) {
     pdf.save(fileName);
-    return true;
+    return "downloaded";
   }
 
   const blob = pdf.output("blob");
 
-  let handle: Awaited<ReturnType<typeof savePicker>>;
+  let handle: SaveHandle;
   try {
     handle = await savePicker({
       suggestedName: fileName,
@@ -1586,24 +1628,21 @@ export async function downloadResumePdf(
   } catch (error) {
     // AbortError means the user dismissed the picker on purpose.
     if (error instanceof DOMException && error.name === "AbortError") {
-      return false;
+      return "cancelled";
     }
     // The picker itself wouldn't open (no user gesture left, a policy): the ordinary download.
     saveBlob(blob, fileName);
-    return true;
+    return "downloaded";
   }
 
-  let writable: Awaited<ReturnType<typeof handle.createWritable>> | null = null;
-  try {
-    writable = await handle.createWritable();
-    await writable.write(blob);
-    await writable.close();
-    return true;
-  } catch {
-    // The chosen file changed underneath the write (see above): drop the
-    // half-written copy, then hand the PDF over the ordinary way.
-    await writable?.abort?.().catch(() => {});
-    saveBlob(blob, fileName);
-    return true;
+  for (let attempt = 0; ; attempt++) {
+    if (await writeInto(handle, blob)) return "saved";
+    if (attempt >= WRITE_RETRY_MS.length) break;
+    await new Promise((resolve) => setTimeout(resolve, WRITE_RETRY_MS[attempt]));
   }
+
+  const left = await handle.getFile?.().catch(() => null);
+  if (left?.size === 0) await handle.remove?.().catch(() => {});
+  saveBlob(blob, fileName);
+  return "redirected";
 }
