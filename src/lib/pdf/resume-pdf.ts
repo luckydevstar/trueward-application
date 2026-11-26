@@ -1530,6 +1530,15 @@ export function saveBlob(blob: Blob, fileName: string) {
  * Prefers showSaveFilePicker where available (Chromium) so the user picks the
  * destination, falling back to pdf.save() elsewhere. Returns false when the
  * user cancels the picker, which is not an error and must not surface as one.
+ *
+ * Writing into the chosen file can fail after the user has picked it — most
+ * often Chrome's InvalidStateError, "an operation that depends on state
+ * cached in an interface object was made but the state had changed since it
+ * was read from disk", when the file changes underneath the write: open in
+ * another app, overwritten meanwhile, or in a folder a sync client (Google
+ * Drive, iCloud, Dropbox) is updating. The PDF is fine; only that file isn't.
+ * So any failure other than cancelling discards the half-written copy and
+ * downloads the PDF the ordinary way, and the user still gets it.
  */
 export async function downloadResumePdf(
   doc: ResumeDocument,
@@ -1553,6 +1562,7 @@ export async function downloadResumePdf(
         createWritable: () => Promise<{
           write: (data: Blob) => Promise<void>;
           close: () => Promise<void>;
+          abort?: () => Promise<void>;
         }>;
       }>;
     }
@@ -1563,22 +1573,37 @@ export async function downloadResumePdf(
     return true;
   }
 
+  const blob = pdf.output("blob");
+
+  let handle: Awaited<ReturnType<typeof savePicker>>;
   try {
-    const handle = await savePicker({
+    handle = await savePicker({
       suggestedName: fileName,
       types: [
         { description: "PDF document", accept: { "application/pdf": [".pdf"] } },
       ],
     });
-    const writable = await handle.createWritable();
-    await writable.write(pdf.output("blob"));
-    await writable.close();
-    return true;
   } catch (error) {
     // AbortError means the user dismissed the picker on purpose.
     if (error instanceof DOMException && error.name === "AbortError") {
       return false;
     }
-    throw error;
+    // The picker itself wouldn't open (no user gesture left, a policy): the ordinary download.
+    saveBlob(blob, fileName);
+    return true;
+  }
+
+  let writable: Awaited<ReturnType<typeof handle.createWritable>> | null = null;
+  try {
+    writable = await handle.createWritable();
+    await writable.write(blob);
+    await writable.close();
+    return true;
+  } catch {
+    // The chosen file changed underneath the write (see above): drop the
+    // half-written copy, then hand the PDF over the ordinary way.
+    await writable?.abort?.().catch(() => {});
+    saveBlob(blob, fileName);
+    return true;
   }
 }
