@@ -4,6 +4,8 @@ import { ModelLab, type LabHistoryRow } from "@/components/model-lab";
 import { requireActor } from "@/lib/actor";
 import { DEFAULT_MODEL, DEFAULT_REASONING } from "@/lib/ai/defaults";
 import { modelCatalog } from "@/lib/ai/models";
+import { anthropicConfigured } from "@/lib/ai/anthropic";
+import { CLAUDE_EFFORTS, CLAUDE_MODELS } from "@/lib/ai/claude-models";
 import { openRouterConfigured } from "@/lib/ai/openrouter";
 import { DEFAULT_SYSTEM_PROMPT } from "@/lib/ai/resume-prompt";
 import { profileSchema } from "@/lib/document/schema";
@@ -82,20 +84,29 @@ export default async function ModelLabPage() {
 
   return (
     <ModelLab
-      configured={openRouterConfigured()}
+      configured={openRouterConfigured() || anthropicConfigured()}
       profiles={(profiles.data ?? []).flatMap((p) => {
         const parsed = profileSchema.safeParse(p.profile);
         return parsed.success ? [{ id: p.id, fullName: p.full_name, profile: parsed.data }] : [];
       })}
-      models={[...catalog.values()]
-        .filter((m) => m.structured)
-        .map((m) => ({
+      models={[
+        // Claude through the Anthropic API — what real resumes use — first.
+        ...CLAUDE_MODELS.map((m) => ({
           id: m.id,
-          price: m.price,
-          reasoningMandatory: m.reasoningMandatory,
-          efforts: m.efforts,
-        }))
-        .sort((a, b) => a.id.localeCompare(b.id))}
+          price: { ...m.price, cacheWrite: m.price.input * 1.25 },
+          reasoningMandatory: true,
+          efforts: [...CLAUDE_EFFORTS],
+        })),
+        ...[...catalog.values()]
+          .filter((m) => m.structured)
+          .map((m) => ({
+            id: m.id,
+            price: m.price,
+            reasoningMandatory: m.reasoningMandatory,
+            efforts: m.efforts,
+          }))
+          .sort((a, b) => a.id.localeCompare(b.id)),
+      ]}
       builtInPrompt={DEFAULT_SYSTEM_PROMPT}
       prompts={(prompts.data ?? [])
         .filter((p) => (p.kind ?? "resume") === "resume")

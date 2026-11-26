@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { requireActor } from "@/lib/actor";
+import { claudeModel, isClaudeEffort } from "@/lib/ai/claude-models";
 import { createClient } from "@/lib/supabase/server";
 import type { PromptKind } from "@/lib/supabase/types";
 
@@ -32,7 +33,40 @@ const refresh = () => {
   revalidatePath("/dashboard/generation/lab");
 };
 
-/** The model and reasoning every Generate uses. */
+/** The Claude model and thinking effort every resume is written with. */
+export async function saveResumeModel(input: { model: string; effort: string }): Promise<SaveResult> {
+  const actor = await superAdmin();
+  if (!actor) return { ok: false, error: "Only the super admin changes generation settings." };
+  if (!claudeModel(input.model)) return { ok: false, error: "Pick one of the Claude models." };
+  if (!isClaudeEffort(input.effort)) return { ok: false, error: "Unknown thinking effort." };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("generation_setting")
+    .update({
+      resume_model: input.model,
+      resume_effort: input.effort,
+      updated_by: actor.id,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", true)
+    .select("id");
+
+  if (error) {
+    // PostgREST names a column it doesn't have: schema part 1 hasn't been run since this arrived.
+    if (error.code === "PGRST204" || /resume_(model|effort)/.test(error.message)) {
+      return { ok: false, error: "Run supabase/schema part 1 again — it adds the resume model columns." };
+    }
+    return { ok: false, error: error.message };
+  }
+  if (!data?.length) {
+    return { ok: false, error: "The settings row is missing — run supabase/schema part 1 again." };
+  }
+  refresh();
+  return { ok: true };
+}
+
+/** The OpenRouter model and reasoning for follow-ups, job-page cleaning and the assistant. */
 export async function saveGenerationSettings(input: {
   model: string;
   reasoning: string;

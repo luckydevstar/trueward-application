@@ -168,10 +168,16 @@ export type ApplicationRow = Owned &
 export type GenerationSettingRow = {
   id: boolean;
   system_prompt: string;
-  /** An OpenRouter model id. */
+  /** An OpenRouter model id — for follow-ups, job-page cleaning and the assistant. */
   model: string;
   /** "lowest" | "default" | an effort name — see src/lib/ai/models.ts. */
   reasoning: string;
+  /**
+   * Resume generation's Claude model (src/lib/ai/claude-models.ts) and its
+   * effort. Optional: absent until schema part 1 is run again.
+   */
+  resume_model?: string;
+  resume_effort?: string;
   /** The library prompt every Generate uses; null means the built-in one. */
   active_prompt_id: string | null;
   /** The research prompt profile adders copy; null means the built-in one. */

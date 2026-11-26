@@ -2,7 +2,9 @@ import { Alert } from "antd";
 
 import { GenerationSettings, type ModelStats } from "@/components/generation-settings";
 import { requireActor } from "@/lib/actor";
-import { DEFAULT_MODEL, DEFAULT_REASONING } from "@/lib/ai/defaults";
+import { anthropicConfigured } from "@/lib/ai/anthropic";
+import { claudeModel, isClaudeEffort } from "@/lib/ai/claude-models";
+import { DEFAULT_MODEL, DEFAULT_REASONING, DEFAULT_RESUME_EFFORT, DEFAULT_RESUME_MODEL } from "@/lib/ai/defaults";
 import { openRouterConfigured } from "@/lib/ai/openrouter";
 import { COMPANY_RESEARCH_PROMPT, DEFAULT_SYSTEM_PROMPT } from "@/lib/ai/resume-prompt";
 import { fetchAll } from "@/lib/fetch-all";
@@ -136,8 +138,11 @@ export default async function GenerationPage() {
       activeResearchPromptId={settings?.active_research_prompt_id ?? null}
       model={settings?.model ?? DEFAULT_MODEL}
       reasoning={settings?.reasoning ?? DEFAULT_REASONING}
+      resumeModel={settings?.resume_model && claudeModel(settings.resume_model) ? settings.resume_model : DEFAULT_RESUME_MODEL}
+      resumeEffort={settings?.resume_effort && isClaudeEffort(settings.resume_effort) ? settings.resume_effort : DEFAULT_RESUME_EFFORT}
       updatedAt={settings?.updated_at ?? null}
       configured={openRouterConfigured()}
+      resumeConfigured={anthropicConfigured()}
       models={models}
       stats={stats}
       days={DAYS}

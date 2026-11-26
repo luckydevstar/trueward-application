@@ -411,6 +411,21 @@ update generation_setting
    set model = 'openai/gpt-6-luna', reasoning = 'default'
  where updated_by is null;
 
+-- Resume generation runs on Claude through the Anthropic API, with thinking
+-- on; `model` and `reasoning` above stay for the OpenRouter features
+-- (follow-up answers, job-page cleaning, the assistant). The model is a Claude
+-- id (src/lib/ai/claude-models.ts) and the effort one of low, medium, high,
+-- xhigh, max.
+alter table generation_setting
+  add column if not exists resume_model  text not null default 'claude-opus-5-5',
+  add column if not exists resume_effort text not null default 'high';
+
+do $$ begin
+  alter table generation_setting
+    add constraint generation_setting_resume_effort_check
+    check (resume_effort in ('low', 'medium', 'high', 'xhigh', 'max'));
+exception when duplicate_object then null; end $$;
+
 -- Base prompts the super admin keeps. One is active — what every Generate
 -- uses — and none active means the built-in default in
 -- src/lib/ai/resume-prompt.ts. Kept as a library rather than one text box so

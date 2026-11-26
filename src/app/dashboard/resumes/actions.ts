@@ -18,7 +18,7 @@ import {
   type RecordResult,
 } from "@/lib/jobs/work";
 import { runResumeJob } from "@/lib/ai/jobs";
-import { openRouterConfigured } from "@/lib/ai/openrouter";
+import { anthropicConfigured } from "@/lib/ai/anthropic";
 import { loadGenerationConfig } from "@/lib/ai/settings";
 import { profileSchema } from "@/lib/document/schema";
 import { cleanJob, type JobFields } from "@/lib/jobs/fields";
@@ -67,8 +67,8 @@ export async function generateResumeContent(input: {
 }): Promise<GenerateResult> {
   const actor = await requireActor();
 
-  if (!openRouterConfigured()) {
-    return { ok: false, error: "Generation is off: OPENROUTER_API_KEY is not set." };
+  if (!anthropicConfigured()) {
+    return { ok: false, error: "Generation is off: ANTHROPIC_API_KEY is not set." };
   }
 
   const jobDescription = input.jobDescription.trim();
@@ -107,8 +107,10 @@ export async function generateResumeContent(input: {
     };
   }
 
+  // Resumes are written by the Claude model chosen on the Generation page.
   const config = await loadGenerationConfig(admin);
-  const { model, reasoning } = config;
+  const model = config.resumeModel;
+  const reasoning = config.resumeEffort;
 
   const outcome = await generateContent({
     profile: profile.data,
@@ -175,8 +177,8 @@ export async function startResumeJob(
   },
 ): Promise<StartJobResult> {
   const actor = await requireActor();
-  if (!openRouterConfigured()) {
-    return { ok: false, error: "Generation is off: OPENROUTER_API_KEY is not set." };
+  if (!anthropicConfigured()) {
+    return { ok: false, error: "Generation is off: ANTHROPIC_API_KEY is not set." };
   }
 
   let fields: JobFields | null = null;

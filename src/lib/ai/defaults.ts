@@ -10,6 +10,14 @@ export const DEFAULT_MODEL = "openai/gpt-6-luna";
 /** Leave reasoning to the model. See reasoningParam() for the alternatives. */
 export const DEFAULT_REASONING = "default";
 
+/**
+ * Resume generation's own model: Claude, through the Anthropic API
+ * (src/lib/ai/claude-models.ts). The OpenRouter model above is for
+ * everything else — follow-up answers, job-page cleaning, the assistant.
+ */
+export const DEFAULT_RESUME_MODEL = "claude-opus-5-5";
+export const DEFAULT_RESUME_EFFORT = "high";
+
 /** Background generations one person may have running at once. */
 export const MAX_RUNNING_JOBS = 6;
 

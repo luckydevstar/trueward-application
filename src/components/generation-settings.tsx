@@ -37,9 +37,11 @@ import {
   deletePrompt,
   saveGenerationSettings,
   savePrompt,
+  saveResumeModel,
   setActivePrompt,
 } from "@/app/dashboard/generation/actions";
 import { PageHeader } from "@/components/page-header";
+import { CLAUDE_EFFORTS, CLAUDE_MODELS, claudeModel, EFFORT_LABELS } from "@/lib/ai/claude-models";
 import { OUTPUT_CONTRACT } from "@/lib/ai/resume-prompt";
 import { formatDate } from "@/lib/status";
 import type { PromptKind } from "@/lib/supabase/types";
@@ -68,10 +70,17 @@ type Props = {
   researchPrompts: LibraryPrompt[];
   /** Null means the built-in research prompt is the active one. */
   activeResearchPromptId: string | null;
+  /** OpenRouter's model and reasoning — for follow-ups, job-page cleaning and the assistant. */
   model: string;
   reasoning: string;
+  /** Resume generation's Claude model and effort. */
+  resumeModel: string;
+  resumeEffort: string;
   updatedAt: string | null;
+  /** OPENROUTER_API_KEY is set. */
   configured: boolean;
+  /** ANTHROPIC_API_KEY is set. */
+  resumeConfigured: boolean;
   /** Price per million tokens, from OpenRouter's model list. */
   models: Array<{ id: string; input: number; output: number }>;
   stats: ModelStats[];
@@ -104,6 +113,130 @@ const words = (text: string) => text.trim().split(/\s+/).filter(Boolean).length;
 
 type Editing = { id?: string; name: string; body: string } | null;
 
+/**
+ * Tokens a resume takes on Claude before there is any history: the same input
+ * as above, and the JSON plus its thinking out — thinking is billed as output
+ * and grows with the effort.
+ */
+const THINKING_OUT: Record<string, number> = { low: 3000, medium: 5000, high: 8000, xhigh: 12000, max: 16000 };
+
+/**
+ * Resume generation's model: Claude through the Anthropic API, always
+ * thinking first, at the effort chosen here.
+ */
+function ResumeModelCard({
+  savedModel,
+  savedEffort,
+  stats,
+}: {
+  savedModel: string;
+  savedEffort: string;
+  stats: ModelStats[];
+}) {
+  const router = useRouter();
+  const { message } = App.useApp();
+  const [model, setModel] = useState(savedModel);
+  const [effort, setEffort] = useState(savedEffort);
+  const [saving, setSaving] = useState(false);
+
+  const dirty = model !== savedModel || effort !== savedEffort;
+  const chosen = claudeModel(model);
+  const observed = stats.find((s) => s.model === model);
+  const perResume =
+    observed?.avgCostUsd ??
+    (chosen
+      ? (TYPICAL.prompt * chosen.price.input + (THINKING_OUT[effort] ?? 8000) * chosen.price.output) / 1e6
+      : null);
+
+  const save = async () => {
+    setSaving(true);
+    const result = await saveResumeModel({ model, effort });
+    setSaving(false);
+    if (!result.ok) {
+      message.error(result.error);
+      return;
+    }
+    message.success("Saved. The next resume is written with this model.");
+    router.refresh();
+  };
+
+  return (
+    <Card
+      variant="borderless"
+      title="Resume model — Claude"
+      extra={
+        <Button type="primary" size="small" icon={<SaveOutlined />} loading={saving} disabled={!dirty} onClick={save}>
+          Save
+        </Button>
+      }
+    >
+      <Select
+        style={{ width: "100%" }}
+        value={model}
+        onChange={setModel}
+        optionLabelProp="title"
+        options={CLAUDE_MODELS.map((m) => ({
+          value: m.id,
+          title: m.label,
+          label: (
+            <div>
+              <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
+                <span>{m.label}</span>
+                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                  ${m.price.input} / ${m.price.output} per 1M
+                </Typography.Text>
+              </div>
+              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                {m.note}
+              </Typography.Text>
+            </div>
+          ),
+        }))}
+      />
+      <Typography.Paragraph type="secondary" style={{ marginTop: 10, marginBottom: 16 }}>
+        Called directly through the Anthropic API. Every resume is thought through
+        before it is written; the answer is checked against the profile, as always.
+      </Typography.Paragraph>
+
+      <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+        Thinking effort
+      </Typography.Text>
+      <Select
+        style={{ width: "100%" }}
+        value={effort}
+        onChange={setEffort}
+        options={CLAUDE_EFFORTS.map((e) => ({ value: e, label: EFFORT_LABELS[e] }))}
+      />
+      <Typography.Paragraph type="secondary" style={{ marginTop: 6, marginBottom: 0, fontSize: 12 }}>
+        More effort means more careful tailoring, but slower and dearer resumes —
+        thinking is billed as output. High suits most postings.
+      </Typography.Paragraph>
+
+      <div style={{ marginTop: 16, padding: 14, borderRadius: 10, background: "#f5f7ff" }}>
+        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+          {observed?.avgCostUsd != null
+            ? `Observed over ${observed.runs} run${observed.runs === 1 ? "" : "s"}`
+            : `Estimated at ~${TYPICAL.prompt.toLocaleString()} in / ${(THINKING_OUT[effort] ?? 8000).toLocaleString()} out tokens, thinking included`}
+        </Typography.Text>
+        <div style={{ display: "flex", gap: 24, marginTop: 4 }}>
+          <div>
+            <div style={{ fontSize: 22, fontWeight: 600 }}>{usd(perResume)}</div>
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>per resume</Typography.Text>
+          </div>
+          <div>
+            <div style={{ fontSize: 22, fontWeight: 600 }}>
+              {perResume === null ? "—" : `$${(perResume * MONTHLY_VOLUME).toFixed(0)}`}
+            </div>
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              per {MONTHLY_VOLUME.toLocaleString()} a month
+            </Typography.Text>
+          </div>
+        </div>
+      </div>
+    </Card>
+  );
+}
+
 export function GenerationSettings({
   builtInPrompt,
   prompts,
@@ -113,8 +246,11 @@ export function GenerationSettings({
   activeResearchPromptId,
   model: savedModel,
   reasoning: savedReasoning,
+  resumeModel,
+  resumeEffort,
   updatedAt,
   configured,
+  resumeConfigured,
   models,
   stats,
   days,
@@ -159,7 +295,7 @@ export function GenerationSettings({
       message.error(result.error);
       return;
     }
-    message.success("Saved. The next generation uses this model.");
+    message.success("Saved. Follow-ups, job cleaning and the assistant use this model next.");
     router.refresh();
   };
 
@@ -169,8 +305,9 @@ export function GenerationSettings({
         title="Generation"
         description={
           <>
-            The model, reasoning and base prompt every Generate uses, and the research prompt profile adders copy.
-            People in the builder only pick a profile and a job.
+            The Claude model and base prompt every resume is written with, the model for the other AI
+            features, and the research prompt profile adders copy. People in the builder only pick a
+            profile and a job.
             {updatedAt ? ` Last changed ${formatDate(updatedAt)}.` : ""}
           </>
         }
@@ -181,74 +318,28 @@ export function GenerationSettings({
         }
       />
 
+      {!resumeConfigured && (
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 16 }}
+          title="Resume generation is off"
+          description="Set ANTHROPIC_API_KEY in the deployment's environment variables (and in .env locally), then redeploy. Settings can be saved in the meantime."
+        />
+      )}
       {!configured && (
         <Alert
           type="warning"
           showIcon
           style={{ marginBottom: 16 }}
-          title="Generation is off"
-          description="Set OPENROUTER_API_KEY in the deployment's environment variables (and in .env locally), then redeploy. Settings can be saved in the meantime."
+          title="Follow-up answers, job cleaning and the assistant are off"
+          description="Set OPENROUTER_API_KEY in the deployment's environment variables (and in .env locally), then redeploy."
         />
       )}
 
       <Row gutter={[16, 16]}>
         <Col xs={24} xl={9}>
-          <Card
-            variant="borderless"
-            title="Model"
-            extra={
-              <Button type="primary" size="small" icon={<SaveOutlined />} loading={saving} disabled={!dirty} onClick={saveModel}>
-                Save
-              </Button>
-            }
-          >
-            <AutoComplete
-              style={{ width: "100%" }}
-              value={model}
-              onChange={setModel}
-              options={options}
-              placeholder="openai/gpt-6-luna"
-              popupMatchSelectWidth={460}
-            />
-            <Typography.Paragraph type="secondary" style={{ marginTop: 10, marginBottom: 16 }}>
-              Any OpenRouter model id with structured output. Prices are per
-              million input / output tokens.
-            </Typography.Paragraph>
-
-            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              Reasoning
-            </Typography.Text>
-            <Select style={{ width: "100%" }} value={reasoning} onChange={setReasoning} options={REASONING_OPTIONS} />
-            <Typography.Paragraph type="secondary" style={{ marginTop: 6, marginBottom: 0, fontSize: 12 }}>
-              Hidden reasoning is billed as output. &ldquo;Lowest&rdquo; turns it
-              off where the model allows, which can cut the cost of models that
-              reason by default.
-            </Typography.Paragraph>
-
-            <div style={{ marginTop: 16, padding: 14, borderRadius: 10, background: "#f5f7ff" }}>
-              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                {observed?.avgCostUsd != null
-                  ? `Observed over ${observed.runs} run${observed.runs === 1 ? "" : "s"}`
-                  : pricing
-                    ? `Estimated at ~${TYPICAL.prompt.toLocaleString()} in / ${TYPICAL.completion.toLocaleString()} out tokens`
-                    : "No price known for this id"}
-              </Typography.Text>
-              <div style={{ display: "flex", gap: 24, marginTop: 4 }}>
-                <div>
-                  <div style={{ fontSize: 22, fontWeight: 600 }}>{usd(perResume)}</div>
-                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>per resume</Typography.Text>
-                </div>
-                <div>
-                  <div style={{ fontSize: 22, fontWeight: 600 }}>
-                    {perResume === null ? "—" : `$${(perResume * MONTHLY_VOLUME).toFixed(0)}`}
-                  </div>
-                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                    per {MONTHLY_VOLUME.toLocaleString()} a month
-                  </Typography.Text>
-                </div>
-              </div>
-            </div>
-          </Card>
+          <ResumeModelCard savedModel={resumeModel} savedEffort={resumeEffort} stats={stats} />
         </Col>
 
         <Col xs={24} xl={15}>
@@ -290,7 +381,67 @@ export function GenerationSettings({
           />
         </Col>
 
-        <Col span={24}>
+        <Col xs={24} xl={9}>
+          <Card
+            variant="borderless"
+            title="Other AI features — OpenRouter"
+            extra={
+              <Button type="primary" size="small" icon={<SaveOutlined />} loading={saving} disabled={!dirty} onClick={saveModel}>
+                Save
+              </Button>
+            }
+          >
+            <AutoComplete
+              style={{ width: "100%" }}
+              value={model}
+              onChange={setModel}
+              options={options}
+              placeholder="openai/gpt-6-luna"
+              popupMatchSelectWidth={460}
+            />
+            <Typography.Paragraph type="secondary" style={{ marginTop: 10, marginBottom: 16 }}>
+              Follow-up and screening answers, the extension&apos;s job-page
+              cleaning, and the assistant — not resumes. Any OpenRouter model id
+              with structured output; prices are per million input / output tokens.
+            </Typography.Paragraph>
+
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              Reasoning
+            </Typography.Text>
+            <Select style={{ width: "100%" }} value={reasoning} onChange={setReasoning} options={REASONING_OPTIONS} />
+            <Typography.Paragraph type="secondary" style={{ marginTop: 6, marginBottom: 0, fontSize: 12 }}>
+              Hidden reasoning is billed as output. &ldquo;Lowest&rdquo; turns it
+              off where the model allows, which can cut the cost of models that
+              reason by default.
+            </Typography.Paragraph>
+
+            <div style={{ marginTop: 16, padding: 14, borderRadius: 10, background: "#f5f7ff" }}>
+              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                {observed?.avgCostUsd != null
+                  ? `Observed over ${observed.runs} run${observed.runs === 1 ? "" : "s"}`
+                  : pricing
+                    ? `Estimated at ~${TYPICAL.prompt.toLocaleString()} in / ${TYPICAL.completion.toLocaleString()} out tokens`
+                    : "No price known for this id"}
+              </Typography.Text>
+              <div style={{ display: "flex", gap: 24, marginTop: 4 }}>
+                <div>
+                  <div style={{ fontSize: 22, fontWeight: 600 }}>{usd(perResume)}</div>
+                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>per resume</Typography.Text>
+                </div>
+                <div>
+                  <div style={{ fontSize: 22, fontWeight: 600 }}>
+                    {perResume === null ? "—" : `$${(perResume * MONTHLY_VOLUME).toFixed(0)}`}
+                  </div>
+                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                    per {MONTHLY_VOLUME.toLocaleString()} a month
+                  </Typography.Text>
+                </div>
+              </div>
+            </div>
+          </Card>
+        </Col>
+
+        <Col xs={24} xl={15}>
           <PromptLibrary
             kind="research"
             title="Company research prompts"

@@ -565,10 +565,10 @@ prints the live grants.
 
 ## Generating resumes
 
-The resume builder writes a resume's content itself. Whoever generates does
-two things — picks a profile and a job — and the rest is
-the super admin's: the active base prompt, the model and the reasoning
-setting. The flow end to end:
+The resume builder writes a resume's content itself, with **Claude through the
+Anthropic API**, thinking before it writes. Whoever generates does two things
+— picks a profile and a job — and the rest is the super admin's: the active
+base prompt, the Claude model and its thinking effort. The flow end to end:
 
 1. A subadmin adds a profile, then its **company context** — what each
    employer actually does. The profile form has a research prompt to copy,
@@ -599,12 +599,30 @@ The answer lands in the same JSON editor pasted content always used, so
 validation, the live preview, Save and Download are unchanged — and pasting
 your own still works.
 
-- **Through OpenRouter**, so the model is a setting, not a dependency. Set
-  `OPENROUTER_API_KEY` (server-only) in the deployment; without it the button
-  is off and nothing else changes.
-- **The model, reasoning and base prompts** are the super admin's, on the
-  **Generation** page (or saved from the model lab). The default model is
-  `openai/gpt-6-luna` with reasoning left to the model. Base prompts are a
+- **Claude, directly** (`src/lib/ai/anthropic.ts`, the official SDK). Set
+  `ANTHROPIC_API_KEY` (server-only) in the deployment; without it Generate is
+  off — in the builder, on the Jobs page and in the extension — and nothing
+  else changes. Each call thinks first (adaptive thinking, at the chosen
+  effort), answers in the resume schema through structured output, marks the
+  base prompt and the candidate's profile for the prompt cache (a batch for
+  one profile pays full price for them once), streams so a long think can't
+  time out, and asks for Anthropic's server-side fallback, so a request
+  Claude declines on policy grounds is re-run on its recommended substitute.
+  Cost is worked out from the token counts and Anthropic's prices
+  (`src/lib/ai/claude-models.ts`).
+- **The resume model and effort** are the super admin's, on the **Generation**
+  page: Claude Opus 5.5 (the default), Sonnet 5.5, Haiku 5.5 or Fable 5.1, at
+  low, medium, high (the default), extra high or max effort. They live in
+  `generation_setting.resume_model` and `resume_effort` (schema part 1); until
+  part 1 is run again the defaults apply and saving says to run it.
+- **Everything else goes through OpenRouter** — follow-up answers, the
+  extension's job-page cleaning, the clock's assistant — with the model and
+  reasoning in the Generation page's "Other AI features" card
+  (`generation_setting.model`, default `openai/gpt-6-luna`) and
+  `OPENROUTER_API_KEY`. `generateContent()` routes by the model id — a
+  `claude-…` id to Anthropic, a `vendor/model` id to OpenRouter — so the model
+  lab compares Claude with OpenRouter's models on the same profile and job.
+- **Base prompts** are the super admin's too. Base prompts are a
   library (`generation_prompt`): add, edit, delete, and mark one **Active**;
   the built-in prompt (`src/lib/ai/resume-prompt.ts`) is shown read-only and
   is what runs when none is active.

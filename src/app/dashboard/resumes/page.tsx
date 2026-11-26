@@ -1,6 +1,6 @@
 import { ResumeBuilder, type BuilderJob } from "@/components/resume-builder";
 import { requireActor } from "@/lib/actor";
-import { openRouterConfigured } from "@/lib/ai/openrouter";
+import { anthropicConfigured } from "@/lib/ai/anthropic";
 import { profileSchema } from "@/lib/document/schema";
 import { assignedProfileIds, profileReach, scopeToReach } from "@/lib/profile-scope";
 import { managesTeam } from "@/lib/roles";
@@ -33,7 +33,7 @@ function jobWindowStart(): string {
  * profile and pastes a job.
  */
 function generation() {
-  return { enabled: openRouterConfigured() && Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY) };
+  return { enabled: anthropicConfigured() && Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY) };
 }
 
 export default async function ResumesPage({ searchParams }: PageProps<"/dashboard/resumes">) {

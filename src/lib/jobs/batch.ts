@@ -4,7 +4,7 @@ import { after } from "next/server";
 
 import { JOB_STALE_MS, MAX_RUNNING_JOBS } from "@/lib/ai/defaults";
 import { runResumeJob } from "@/lib/ai/jobs";
-import { openRouterConfigured } from "@/lib/ai/openrouter";
+import { anthropicConfigured } from "@/lib/ai/anthropic";
 import { profileSchema } from "@/lib/document/schema";
 import { generationsLastHour, HOURLY_LIMIT, NOT_ASSIGNED, worksProfile } from "@/lib/jobs/work";
 import { templateSpec } from "@/lib/pdf/templates";
@@ -44,7 +44,7 @@ export async function startBatch(
     regenerate?: boolean;
   },
 ): Promise<BatchResult> {
-  if (!openRouterConfigured()) return { ok: false, error: "Generation is off: OPENROUTER_API_KEY is not set." };
+  if (!anthropicConfigured()) return { ok: false, error: "Generation is off: ANTHROPIC_API_KEY is not set." };
   const ids = [...new Set(input.jobIds)];
   if (!ids.length) return { ok: false, error: "Choose the jobs to generate for." };
   if (ids.length > MAX_BATCH) return { ok: false, error: `Up to ${MAX_BATCH} jobs at a time.` };

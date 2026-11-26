@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { generateContent, logRow } from "@/lib/ai/generate";
+import { anthropicConfigured } from "@/lib/ai/anthropic";
+import { isClaudeModel } from "@/lib/ai/claude-models";
 import { openRouterConfigured } from "@/lib/ai/openrouter";
 import { profileSchema } from "@/lib/document/schema";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -22,7 +24,8 @@ export const maxDuration = 60;
 
 const body = z.object({
   runId: z.string().uuid(),
-  model: z.string().regex(/^[a-z0-9][\w.-]*\/[\w.:-]+$/i),
+  // An OpenRouter id (vendor/model), or a Claude id for the Anthropic API.
+  model: z.string().refine((m) => /^[a-z0-9][\w.-]*\/[\w.:-]+$/i.test(m) || isClaudeModel(m), "Unknown model id."),
   profileId: z.string().uuid(),
   /** The base prompt for this test — a library prompt, or an edit of one. */
   basePrompt: z.string().trim().min(1, "Choose a base prompt.").max(50_000),
@@ -33,10 +36,6 @@ const body = z.object({
 });
 
 export async function POST(request: Request) {
-  if (!openRouterConfigured()) {
-    return NextResponse.json({ error: "OPENROUTER_API_KEY is not set." }, { status: 503 });
-  }
-
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getClaims();
   const userId = auth?.claims?.sub;
@@ -52,6 +51,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Bad request." }, { status: 400 });
   }
   const input = parsed.data;
+  if (isClaudeModel(input.model) ? !anthropicConfigured() : !openRouterConfigured()) {
+    const key = isClaudeModel(input.model) ? "ANTHROPIC_API_KEY" : "OPENROUTER_API_KEY";
+    return NextResponse.json({ error: `${key} is not set.` }, { status: 503 });
+  }
 
   const { data: row } = await supabase
     .from("candidate_profile")

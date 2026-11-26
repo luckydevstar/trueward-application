@@ -67,14 +67,15 @@ export async function runResumeJob(jobId: string): Promise<void> {
       return;
     }
 
+    // Resumes are written by the Claude model chosen on the Generation page.
     const config = await loadGenerationConfig(admin);
     const outcome = await generateContent({
       profile: profile.data,
-      model: config.model,
+      model: config.resumeModel,
       systemPrompt: config.prompt.body,
       companyContext: row.company_context,
       jobDescription: (job.job as unknown as { description: string } | null)?.description ?? "",
-      reasoning: config.reasoning,
+      reasoning: config.resumeEffort,
       timeoutMs: JOB_CALL_TIMEOUT_MS,
     });
 
@@ -85,10 +86,10 @@ export async function runResumeJob(jobId: string): Promise<void> {
       profile_id: row.id,
       team_id: row.team_id,
       created_by: job.created_by,
-      model: config.model,
+      model: config.resumeModel,
       source: "builder",
       run_id: null,
-      reasoning: config.reasoning,
+      reasoning: config.resumeEffort,
       prompt_label: config.prompt.name,
       output: null,
     });

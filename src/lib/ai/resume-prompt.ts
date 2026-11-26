@@ -48,7 +48,7 @@ function newestFirst(employments: Employment[]): Employment[] {
 const monthYearText = (value: { year: number; month: number | null } | null | undefined) =>
   value ? (value.month ? `${value.year}-${String(value.month).padStart(2, "0")}` : `${value.year}`) : null;
 
-export function buildMessages(input: {
+type PromptInput = {
   /** The base prompt. */
   systemPrompt: string;
   profile: ResumeProfile;
@@ -56,7 +56,22 @@ export function buildMessages(input: {
   companyContext?: string | null;
   /** The job description, as pasted. */
   jobDescription: string;
-}) {
+};
+
+/** The system prompt and the user message, as OpenRouter's chat messages. */
+export function buildMessages(input: PromptInput) {
+  const parts = buildPromptParts(input);
+  return [
+    { role: "system" as const, content: parts.system },
+    { role: "user" as const, content: `${parts.profile}\n\n${parts.job}` },
+  ];
+}
+
+/**
+ * The same request in its three parts: the system prompt, the candidate (the
+ * same for every job of a batch, so Claude can cache it), and the job.
+ */
+export function buildPromptParts(input: PromptInput): { system: string; profile: string; job: string } {
   const facts = {
     employments: newestFirst(input.profile.employments).map((e) => ({
       employmentId: e.id,
@@ -77,21 +92,17 @@ export function buildMessages(input: {
 
   const system = `${input.systemPrompt.trim()}\n\n${OUTPUT_CONTRACT}`;
 
-  const user = [
+  const profile = [
     "## Candidate profile",
     "```json",
     JSON.stringify(facts, null, 2),
     "```",
     ...(input.companyContext?.trim() ? ["", "## Company context", input.companyContext.trim()] : []),
-    "",
-    "## Job description",
-    input.jobDescription.trim(),
   ].join("\n");
 
-  return [
-    { role: "system" as const, content: system },
-    { role: "user" as const, content: user },
-  ];
+  const job = ["## Job description", input.jobDescription.trim()].join("\n");
+
+  return { system, profile, job };
 }
 
 /**
