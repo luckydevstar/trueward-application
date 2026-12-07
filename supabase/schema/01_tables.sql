@@ -1016,25 +1016,48 @@ alter table app_user add constraint app_user_role_retired
   check (role::text <> 'resume_builder');
 
 -- ===========================================================================
--- Chat notes
+-- Chat notes, by job
 --
--- A person pastes a Slack or Teams conversation; it is cleaned — the
--- timestamps, reactions, "joined the channel" lines and repeated copies taken
--- out — and kept as messages by day and category, with the to-dos found in
--- it. Everything here is its owner's alone: no admin, and not the superadmin,
--- reads another person's notes (the policies in part 4 say owner only).
+-- An admin registers the jobs they work — a client, a contract, a project —
+-- and each job is a workspace for its chats. A Slack or Teams conversation
+-- pasted into one is cleaned (the timestamps, reactions, "joined the channel"
+-- lines and repeated copies taken out) and kept as messages by day and
+-- topic, with the to-dos found in it. Trueward Admin is where this lives.
 --
---   note_import   one paste: where from, and what cleaning it did
+-- Everything here is its owner's alone: no other admin, and not the
+-- superadmin, reads another person's jobs or notes (part 4: owner only, and
+-- only the superadmin and admins write).
+--
+--   note_job      one job: its name, client, the chat app it uses, and the
+--                 owner's name in its chats (so their to-dos can be found)
+--   note_import   one paste into a job: where from, what cleaning it did
 --   note_message  one message, as it would read in the chat. `fingerprint`
---                 (sha256 of author, day, time and the normalised text) is
---                 unique per owner, so pasting an overlapping history again
---                 adds only what is new.
---   note_todo     something to do: found in a chat, suggested, or typed in.
---                 A found one keeps its fingerprint too, so a re-paste
---                 doesn't add it twice.
+--                 (sha256 of author, day and the normalised text) is unique
+--                 per job, so pasting an overlapping history again adds only
+--                 what is new.
+--   note_todo     something to do in a job: found in a chat, suggested, or
+--                 typed in. A found one keeps its fingerprint too, so a
+--                 re-paste doesn't add it twice.
 --
--- Deleting an account deletes its notes: they are nobody else's to keep.
+-- Deleting a job deletes its workspace; deleting an account, its jobs.
 -- ===========================================================================
+
+create table if not exists note_job (
+  id          uuid primary key default gen_random_uuid(),
+  owner_id    uuid not null default auth.uid() references app_user (id) on delete cascade,
+  name        text not null check (char_length(btrim(name)) between 1 and 120),
+  client      text check (client is null or char_length(client) <= 120),
+  -- The chat app the job's conversations come from, picked for each paste.
+  source      text not null default 'slack' check (source in ('slack', 'teams', 'other')),
+  description text check (description is null or char_length(description) <= 2000),
+  -- How the owner appears in this job's chats; it differs between workspaces.
+  my_name     text check (my_name is null or char_length(my_name) <= 120),
+  archived_at timestamptz,
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now()
+);
+
+create index if not exists note_job_owner_idx on note_job (owner_id, archived_at, created_at desc);
 
 create table if not exists note_import (
   id           uuid primary key default gen_random_uuid(),
@@ -1048,7 +1071,6 @@ create table if not exists note_import (
   created_at   timestamptz not null default now()
 );
 
-create index if not exists note_import_owner_idx on note_import (owner_id, created_at desc);
 
 create table if not exists note_message (
   id           uuid primary key default gen_random_uuid(),
@@ -1069,8 +1091,6 @@ create table if not exists note_message (
   created_at   timestamptz not null default now()
 );
 
-create unique index if not exists note_message_fingerprint_key on note_message (owner_id, fingerprint);
-create index if not exists note_message_day_idx on note_message (owner_id, sent_on desc, sent_time, seq);
 
 create table if not exists note_todo (
   id          uuid primary key default gen_random_uuid(),
@@ -1089,7 +1109,55 @@ create table if not exists note_todo (
   updated_at  timestamptz not null default now()
 );
 
--- Not partial: an upsert names its conflict target, and only a plain unique
--- index can be one. Typed-in to-dos have no fingerprint, and nulls never clash.
-create unique index if not exists note_todo_fingerprint_key on note_todo (owner_id, fingerprint);
+-- Each paste, message and to-do belongs to a job. Added rather than declared
+-- above, so a database that had the notes before jobs existed gets it too.
+alter table note_import  add column if not exists job_id uuid references note_job (id) on delete cascade;
+alter table note_message add column if not exists job_id uuid references note_job (id) on delete cascade;
+alter table note_todo    add column if not exists job_id uuid references note_job (id) on delete cascade;
+
+-- Notes kept before jobs existed go to a job named "General", one per
+-- person, so nothing is dropped. Runs only while such rows remain.
+do $$
+declare
+  person  uuid;
+  general uuid;
+begin
+  for person in
+    select owner_id from note_import where job_id is null
+    union select owner_id from note_message where job_id is null
+    union select owner_id from note_todo where job_id is null
+  loop
+    select id into general from note_job
+     where owner_id = person and name = 'General'
+     order by created_at limit 1;
+    if general is null then
+      insert into note_job (owner_id, name, description)
+      values (person, 'General', 'Notes kept before jobs existed.')
+      returning id into general;
+    end if;
+    update note_import  set job_id = general where owner_id = person and job_id is null;
+    update note_message set job_id = general where owner_id = person and job_id is null;
+    update note_todo    set job_id = general where owner_id = person and job_id is null;
+  end loop;
+end
+$$;
+
+alter table note_import  alter column job_id set not null;
+alter table note_message alter column job_id set not null;
+alter table note_todo    alter column job_id set not null;
+
+-- Repeats are recognised within a job: the same chat pasted into two jobs is
+-- kept in both. Not partial: an upsert names its conflict target, and only a
+-- plain unique index can be one. Typed-in to-dos have no fingerprint, and
+-- nulls never clash. (The per-person keys came first; they go.)
+drop index if exists note_message_fingerprint_key;
+drop index if exists note_todo_fingerprint_key;
+drop index if exists note_message_day_idx;
+drop index if exists note_import_owner_idx;
+create unique index if not exists note_message_job_fingerprint_key on note_message (job_id, fingerprint);
+create unique index if not exists note_todo_job_fingerprint_key on note_todo (job_id, fingerprint);
+create index if not exists note_message_job_day_idx on note_message (job_id, sent_on desc, sent_time, seq);
+create index if not exists note_import_job_idx on note_import (job_id, created_at desc);
+create index if not exists note_todo_job_idx on note_todo (job_id, status, due_on);
+-- Every open to-do of a person, across their jobs: the "today" list.
 create index if not exists note_todo_open_idx on note_todo (owner_id, status, due_on);

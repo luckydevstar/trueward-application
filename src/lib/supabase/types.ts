@@ -309,64 +309,6 @@ type Defaulted =
   | "no_part"
   | "job_id";
 
-/* Chat notes — their owner's alone; see "Chat notes" in 01_tables.sql. */
-
-export type NoteSource = "slack" | "teams" | "other";
-export type NoteTodoPriority = "high" | "normal" | "low";
-export type NoteTodoStatus = "open" | "done" | "dropped";
-export type NoteTodoOrigin = "chat" | "suggested" | "manual";
-
-export type NoteImportRow = {
-  id: string;
-  owner_id: string;
-  source: NoteSource;
-  conversation: string | null;
-  pasted_chars: number;
-  kept: number;
-  duplicates: number;
-  todos: number;
-  created_at: string;
-};
-
-export type NoteMessageRow = {
-  id: string;
-  owner_id: string;
-  import_id: string | null;
-  source: NoteSource;
-  conversation: string | null;
-  category: string;
-  author: string;
-  /** "2026-12-07", the day the chat showed; null when it didn't say. */
-  sent_on: string | null;
-  /** "09:15:00", wall-clock as the chat showed it. */
-  sent_time: string | null;
-  seq: number;
-  body: string;
-  fingerprint: string;
-  created_at: string;
-};
-
-export type NoteTodoRow = {
-  id: string;
-  owner_id: string;
-  message_id: string | null;
-  title: string;
-  detail: string | null;
-  category: string;
-  due_on: string | null;
-  priority: NoteTodoPriority;
-  status: NoteTodoStatus;
-  source: NoteTodoOrigin;
-  fingerprint: string | null;
-  done_at: string | null;
-  created_at: string;
-  updated_at: string;
-};
-
-/** Everything but what the database fills in, which may still be sent. */
-type NoteInsert<Row, Required extends keyof Row> = Pick<Row, Required> &
-  Partial<Omit<Row, Required>>;
-
 type Insert<T> = Omit<T, Defaulted & keyof T> &
   Partial<Pick<T, Defaulted & keyof T>>;
 
@@ -393,9 +335,6 @@ export type Database = {
       resume_generation: Table<ResumeGenerationRow>;
       job: Table<JobRow, Pick<JobRow, "created_by" | "title" | "description"> & Partial<JobRow>>;
       resume_queue_setting: Table<{ id: boolean; endpoint: string; last_run_at: string | null }>;
-      note_import: Table<NoteImportRow, NoteInsert<NoteImportRow, "owner_id">>;
-      note_message: Table<NoteMessageRow, NoteInsert<NoteMessageRow, "owner_id" | "author" | "body" | "fingerprint">>;
-      note_todo: Table<NoteTodoRow, NoteInsert<NoteTodoRow, "owner_id" | "title">>;
       resume_job: Table<
         ResumeJobRow,
         Pick<ResumeJobRow, "profile_id" | "team_id" | "created_by" | "job_id"> &

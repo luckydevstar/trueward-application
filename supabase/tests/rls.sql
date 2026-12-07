@@ -2281,101 +2281,141 @@ select 'and its answers go with it' as check, count(*) = 0 as expect_true
   from application_answer where application_id = '00000000-0000-0000-0000-0000000008ac';
 
 \echo ''
-\echo '=== 30. Chat notes: their owner''s alone ==='
--- h1 keeps notes; h2 is a teammate, h0 their admin, 5a the superadmin.
+\echo '=== 30. Chat notes: an admin''s jobs, theirs alone ==='
+-- Admin h (8a0) keeps jobs; admin i (8b0) is another admin, h1 (8a1) a
+-- user, 5a the superadmin.
 set role authenticated;
-set test.uid = '00000000-0000-0000-0000-0000000008a1';
-insert into note_import (id, source, conversation, pasted_chars, kept)
-values ('00000000-0000-0000-0000-0000000009a1', 'slack', '#backend', 420, 2);
-insert into note_message (id, import_id, source, conversation, category, author, sent_on, sent_time, seq, body, fingerprint)
-values ('00000000-0000-0000-0000-0000000009b1', '00000000-0000-0000-0000-0000000009a1', 'slack', '#backend',
-        'Deploys', 'Dana', date '2026-12-07', time '09:15', 0, 'Can you rerun the migration tomorrow?',
-        repeat('a', 64));
-insert into note_todo (id, message_id, title, category, due_on, source, fingerprint)
-values ('00000000-0000-0000-0000-0000000009c1', '00000000-0000-0000-0000-0000000009b1',
+set test.uid = '00000000-0000-0000-0000-0000000008a0';
+insert into note_job (id, name, client, source, my_name)
+values ('00000000-0000-0000-0000-0000000009d1', 'Acme rebuild', 'Acme', 'slack', 'Ben'),
+       ('00000000-0000-0000-0000-0000000009d2', 'Globex support', 'Globex', 'teams', null);
+insert into note_import (id, job_id, source, conversation, pasted_chars, kept)
+values ('00000000-0000-0000-0000-0000000009a1', '00000000-0000-0000-0000-0000000009d1', 'slack', '#backend', 420, 2);
+insert into note_message (id, job_id, import_id, source, conversation, category, author, sent_on, sent_time, seq, body, fingerprint)
+values ('00000000-0000-0000-0000-0000000009b1', '00000000-0000-0000-0000-0000000009d1', '00000000-0000-0000-0000-0000000009a1',
+        'slack', '#backend', 'Deploys', 'Dana', date '2026-12-07', time '09:15', 0,
+        'Can you rerun the migration tomorrow?', repeat('a', 64));
+insert into note_todo (id, job_id, message_id, title, category, due_on, source, fingerprint)
+values ('00000000-0000-0000-0000-0000000009c1', '00000000-0000-0000-0000-0000000009d1', '00000000-0000-0000-0000-0000000009b1',
         'Rerun the migration', 'Deploys', date '2026-12-08', 'chat', repeat('b', 64));
-select 'the owner sees their notes' as check,
-       (select count(*) from note_message) = 1 and (select count(*) from note_todo) = 1 as expect_true;
+select 'an admin keeps jobs and their notes' as check,
+       (select count(*) from note_job) = 2 and (select count(*) from note_message) = 1 and (select count(*) from note_todo) = 1
+       as expect_true;
 
--- The same message pasted again is the same row.
+-- The same message pasted into the same job again is the same row...
 with again as (
-  insert into note_message (source, author, body, fingerprint, category)
-  values ('slack', 'Dana', 'Can you rerun the migration tomorrow?', repeat('a', 64), 'Deploys')
-  on conflict (owner_id, fingerprint) do nothing returning 1)
-select 'a repeated message adds nothing' as check, count(*) = 0 as expect_true from again;
+  insert into note_message (job_id, source, author, body, fingerprint, category)
+  values ('00000000-0000-0000-0000-0000000009d1', 'slack', 'Dana', 'Can you rerun the migration tomorrow?', repeat('a', 64), 'Deploys')
+  on conflict (job_id, fingerprint) do nothing returning 1)
+select 'a repeated message in one job adds nothing' as check, count(*) = 0 as expect_true from again;
+-- ...and a different row in another job.
+with other as (
+  insert into note_message (job_id, source, author, body, fingerprint, category)
+  values ('00000000-0000-0000-0000-0000000009d2', 'teams', 'Dana', 'Can you rerun the migration tomorrow?', repeat('a', 64), 'Deploys')
+  on conflict (job_id, fingerprint) do nothing returning 1)
+select 'the same chat may live in two jobs' as check, count(*) = 1 as expect_true from other;
 
 -- Typed-in to-dos have no fingerprint, and any number of them may.
-insert into note_todo (title) values ('Call the bank'), ('Call the bank');
+insert into note_todo (job_id, title) values
+  ('00000000-0000-0000-0000-0000000009d1', 'Call the bank'),
+  ('00000000-0000-0000-0000-0000000009d1', 'Call the bank');
 select 'typed-in to-dos need no fingerprint' as check, count(*) = 3 as expect_true from note_todo;
 
 with done as (update note_todo set status = 'done', done_at = now()
-               where id = '00000000-0000-0000-0000-0000000009c1' returning updated_at > created_at or updated_at = created_at)
+               where id = '00000000-0000-0000-0000-0000000009c1' returning 1)
 select 'the owner checks one off' as check, count(*) = 1 as expect_true from done;
+with archived as (update note_job set archived_at = now()
+                   where id = '00000000-0000-0000-0000-0000000009d2' returning updated_at)
+select 'and archives a job' as check, count(*) = 1 as expect_true from archived;
 
--- Nobody else: not a teammate, not their admin, not the superadmin.
-set test.uid = '00000000-0000-0000-0000-0000000008a2';
-select 'a teammate sees none of them' as check,
-       (select count(*) from note_import) + (select count(*) from note_message) + (select count(*) from note_todo) = 0
-       as expect_true;
-set test.uid = '00000000-0000-0000-0000-0000000008a0';
-select 'their admin sees none of them' as check,
-       (select count(*) from note_import) + (select count(*) from note_message) + (select count(*) from note_todo) = 0
-       as expect_true;
+-- A message may not be filed under a paste from another job.
+do $$
+begin
+  insert into note_message (job_id, import_id, author, body, fingerprint)
+  values ('00000000-0000-0000-0000-0000000009d2', '00000000-0000-0000-0000-0000000009a1', 'Me', 'Hi', repeat('d', 64));
+  raise exception 'FAIL: a message was filed under another job''s paste';
+exception
+  when insufficient_privilege then raise notice 'PASS: a message stays in its paste''s job';
+end
+$$;
+do $$
+begin
+  insert into note_todo (job_id, message_id, title)
+  values ('00000000-0000-0000-0000-0000000009d2', '00000000-0000-0000-0000-0000000009b1', 'Wrong job');
+  raise exception 'FAIL: a to-do was hung on another job''s message';
+exception
+  when insufficient_privilege then raise notice 'PASS: a to-do stays in its message''s job';
+end
+$$;
+
+-- Nobody else: not another admin, not the superadmin, not a user.
+set test.uid = '00000000-0000-0000-0000-0000000008b0';
+select 'another admin sees none of them' as check,
+       (select count(*) from note_job) + (select count(*) from note_import)
+       + (select count(*) from note_message) + (select count(*) from note_todo) = 0 as expect_true;
 with changed as (update note_todo set title = 'x' returning 1)
 select 'nor changes any' as check, count(*) = 0 as expect_true from changed;
-with gone as (delete from note_message returning 1)
-select 'nor deletes any' as check, count(*) = 0 as expect_true from gone;
+with gone as (delete from note_job returning 1)
+select 'nor deletes a job' as check, count(*) = 0 as expect_true from gone;
 set test.uid = '00000000-0000-0000-0000-00000000005a';
 select 'the superadmin sees none of them' as check,
-       (select count(*) from note_import) + (select count(*) from note_message) + (select count(*) from note_todo) = 0
-       as expect_true;
+       (select count(*) from note_job) + (select count(*) from note_import)
+       + (select count(*) from note_message) + (select count(*) from note_todo) = 0 as expect_true;
 
--- Nobody writes into someone else's notes, nor hangs a row on theirs.
-set test.uid = '00000000-0000-0000-0000-0000000008a2';
+-- Nobody writes into someone else's job.
+set test.uid = '00000000-0000-0000-0000-0000000008b0';
 do $$
 begin
-  insert into note_todo (owner_id, title) values ('00000000-0000-0000-0000-0000000008a1', 'Planted');
-  raise exception 'FAIL: a teammate put a to-do in someone else''s list';
+  insert into note_todo (owner_id, job_id, title)
+  values ('00000000-0000-0000-0000-0000000008a0', '00000000-0000-0000-0000-0000000009d1', 'Planted');
+  raise exception 'FAIL: an admin put a to-do in someone else''s job';
 exception
-  when insufficient_privilege then raise notice 'PASS: to-dos go only into one''s own list';
+  when insufficient_privilege then raise notice 'PASS: to-dos go only into one''s own jobs';
 end
 $$;
 do $$
 begin
-  insert into note_todo (title, message_id) values ('Mine', '00000000-0000-0000-0000-0000000009b1');
-  raise exception 'FAIL: a to-do was hung on someone else''s message';
+  insert into note_message (job_id, author, body, fingerprint)
+  values ('00000000-0000-0000-0000-0000000009d1', 'Me', 'Hi', repeat('c', 64));
+  raise exception 'FAIL: an admin filed a message in someone else''s job';
 exception
-  when insufficient_privilege then raise notice 'PASS: a to-do points only at one''s own message';
+  when insufficient_privilege then raise notice 'PASS: messages go only into one''s own jobs';
 end
 $$;
+
+-- The superadmin and admins keep jobs; a user doesn't.
+set test.uid = '00000000-0000-0000-0000-00000000005a';
+with mine as (insert into note_job (name) values ('Platform') returning 1)
+select 'the superadmin keeps jobs too' as check, count(*) = 1 as expect_true from mine;
+set test.uid = '00000000-0000-0000-0000-0000000008a1';
 do $$
 begin
-  insert into note_message (import_id, author, body, fingerprint)
-  values ('00000000-0000-0000-0000-0000000009a1', 'Me', 'Hi', repeat('c', 64));
-  raise exception 'FAIL: a message was filed under someone else''s paste';
+  insert into note_job (name) values ('Side job');
+  raise exception 'FAIL: a user registered a job';
 exception
-  when insufficient_privilege then raise notice 'PASS: a message points only at one''s own paste';
+  when insufficient_privilege then raise notice 'PASS: only admins register jobs';
 end
 $$;
--- The same fingerprint is a different row for a different person.
-with mine as (
-  insert into note_message (author, body, fingerprint)
-  values ('Dana', 'Can you rerun the migration tomorrow?', repeat('a', 64)) returning 1)
-select 'fingerprints are per person' as check, count(*) = 1 as expect_true from mine;
+select 'a user sees no one''s jobs' as check, count(*) = 0 as expect_true from note_job;
 
 -- A fingerprint is a sha256, nothing else.
+set test.uid = '00000000-0000-0000-0000-0000000008a0';
 do $$
 begin
-  insert into note_message (author, body, fingerprint) values ('Me', 'Hi', 'not-a-hash');
+  insert into note_message (job_id, author, body, fingerprint)
+  values ('00000000-0000-0000-0000-0000000009d1', 'Me', 'Hi', 'not-a-hash');
   raise exception 'FAIL: a malformed fingerprint was accepted';
 exception
   when check_violation then raise notice 'PASS: fingerprints are sha256 hex';
 end
 $$;
 
--- Deleting the paste keeps what it brought in.
-set test.uid = '00000000-0000-0000-0000-0000000008a1';
+-- Deleting a paste keeps what it brought in; deleting a job takes its workspace.
 delete from note_import where id = '00000000-0000-0000-0000-0000000009a1';
 select 'a deleted paste leaves its messages' as check, count(*) = 1 as expect_true
-  from note_message where import_id is null;
+  from note_message where job_id = '00000000-0000-0000-0000-0000000009d1' and import_id is null;
+delete from note_job where id = '00000000-0000-0000-0000-0000000009d1';
+select 'a deleted job takes its messages and to-dos' as check,
+       (select count(*) from note_message where job_id = '00000000-0000-0000-0000-0000000009d1')
+       + (select count(*) from note_todo where job_id = '00000000-0000-0000-0000-0000000009d1') = 0 as expect_true;
 reset role;

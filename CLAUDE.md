@@ -107,22 +107,26 @@ is a bidder's team. Do not add one back.
 
 ## Chat notes are their owner's alone
 
-`note_import`, `note_message` and `note_todo` (the Chat notes page,
-`/dashboard/notes`) are private to the person who pasted them. Their policies
-are `owner_id = auth.uid()` with no admin or super admin clause, and every
-read and write goes through the person's own session (`src/lib/notes/run.ts`,
-`src/app/dashboard/notes/actions.ts`). Don't add an admin read, don't read
-them with the service role, and don't count them on Usage or any dashboard.
-The model calls log to `resume_generation` as `notes-clean` / `notes-plan`
-with tokens and cost only: never the chat, a to-do or a conversation name.
+The tables are here (`note_job`, `note_import`, `note_message`, `note_todo`,
+"Chat notes, by job" in part 1); the app is Trueward Admin's Jobs
+(admin.trueward.guru/jobs, its own repo). An admin registers their jobs and
+each job is a workspace for its pasted Slack or Teams chats and to-dos.
 
-A message is recognised again by `fingerprint` (sha256 of `messageKey()` in
-`src/lib/notes/chat.ts`: author, day, normalised text), unique per owner, so a
-history pasted twice keeps each message once. Change `messageKey()` and every
-stored fingerprint stops matching: the next paste of an old chat duplicates
-it. A dismissed to-do is `status = 'dropped'`, not deleted, so its fingerprint
-keeps the same chat from bringing it back. `npm run test:notes` checks the
-pure parts.
+They are private to the person who made them. The policies are
+`owner_id = auth.uid()` with no admin or super admin read, and writes also
+need `is_admin()` and a job of the caller's own: a row can't be filed in
+someone else's job, or point at a message or paste in another job. Don't add
+an admin read, don't read them with the service role, and don't count them on
+Usage or any dashboard. The model calls log to `resume_generation` as
+`notes-clean` / `notes-plan` with tokens and cost only.
+
+A message is recognised again by `fingerprint` (sha256 of author, day and
+normalised text — `messageKey()` in Admin's `src/lib/notes/chat.ts`), unique
+per job, so a history pasted twice keeps each message once. Change
+`messageKey()` and every stored fingerprint stops matching. A dismissed to-do
+is `status = 'dropped'`, not deleted, so the same chat can't bring it back.
+Notes kept before jobs existed were moved into a "General" job per person by
+part 1; nothing was dropped. `npm run test:rls` covers the policies.
 
 ## Never widen the SSN path
 

@@ -578,26 +578,41 @@ $$;
 -- ===========================================================================
 -- Chat notes: their owner's, and nobody else's
 --
--- Not team records. No in_team(), no admin or super admin clause: a person's
--- pasted chats and to-dos are read and written by that person only. The
--- server writes nothing here with the service role either — every insert goes
--- through the owner's own session, so these policies are the whole story.
+-- Not team records. No in_team(), no admin or super admin read: a person's
+-- jobs, pasted chats and to-dos are read and changed by that person only.
+-- Trueward Admin writes them through the person's own session, never the
+-- service role, so these policies are the whole story.
 --
--- A row may only point at its owner's other rows: the foreign keys are checked
--- without RLS, so without the exists() clauses a to-do could be hung on
--- someone else's message id (and a later embed would still hide it, but the
--- link itself would say the id exists).
+-- Written only by the superadmin and admins (is_admin()), who are the ones
+-- who open Trueward Admin. Read by their owner whatever their role, so an
+-- account whose role changes still finds its notes rather than losing them.
+--
+-- A row may only point at its owner's own rows, in the same job: the foreign
+-- keys are checked without RLS, so without the exists() clauses a message
+-- could be filed in someone else's job, or a to-do hung on someone else's
+-- message (an embed would still hide it, but the link would say it exists).
 -- ===========================================================================
 
+alter table note_job     enable row level security;
 alter table note_import  enable row level security;
 alter table note_message enable row level security;
 alter table note_todo    enable row level security;
+
+drop policy if exists note_job_own on note_job;
+create policy note_job_own on note_job
+  for all to authenticated
+  using (owner_id = auth.uid())
+  with check (owner_id = auth.uid() and is_admin());
 
 drop policy if exists note_import_own on note_import;
 create policy note_import_own on note_import
   for all to authenticated
   using (owner_id = auth.uid())
-  with check (owner_id = auth.uid() and app_role() is not null);
+  with check (
+    owner_id = auth.uid()
+    and is_admin()
+    and exists (select 1 from note_job j where j.id = job_id and j.owner_id = auth.uid())
+  );
 
 drop policy if exists note_message_own on note_message;
 create policy note_message_own on note_message
@@ -605,9 +620,11 @@ create policy note_message_own on note_message
   using (owner_id = auth.uid())
   with check (
     owner_id = auth.uid()
-    and app_role() is not null
+    and is_admin()
+    and exists (select 1 from note_job j where j.id = job_id and j.owner_id = auth.uid())
     and (import_id is null or exists (
-      select 1 from note_import i where i.id = import_id and i.owner_id = auth.uid()
+      select 1 from note_import i
+       where i.id = import_id and i.owner_id = auth.uid() and i.job_id = note_message.job_id
     ))
   );
 
@@ -617,19 +634,21 @@ create policy note_todo_own on note_todo
   using (owner_id = auth.uid())
   with check (
     owner_id = auth.uid()
-    and app_role() is not null
+    and is_admin()
+    and exists (select 1 from note_job j where j.id = job_id and j.owner_id = auth.uid())
     and (message_id is null or exists (
-      select 1 from note_message m where m.id = message_id and m.owner_id = auth.uid()
+      select 1 from note_message m
+       where m.id = message_id and m.owner_id = auth.uid() and m.job_id = note_todo.job_id
     ))
   );
 
 do $$
 begin
   if exists (select 1 from pg_roles where rolname = 'authenticated') then
-    grant select, insert, update, delete on note_import, note_message, note_todo to authenticated;
+    grant select, insert, update, delete on note_job, note_import, note_message, note_todo to authenticated;
   end if;
   if exists (select 1 from pg_roles where rolname = 'anon') then
-    revoke all on note_import, note_message, note_todo from anon;
+    revoke all on note_job, note_import, note_message, note_todo from anon;
   end if;
 end
 $$;

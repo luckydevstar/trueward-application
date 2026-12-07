@@ -2,7 +2,6 @@
 
 import {
   AppstoreOutlined,
-  CommentOutlined,
   BarChartOutlined,
   BlockOutlined,
   CalendarOutlined,
@@ -59,14 +58,6 @@ export function DashboardShell({ name, email, role, financeAccess = false, child
       icon: <AppstoreOutlined />,
       label: <Link href="/dashboard">Overview</Link>,
       title: "Overview",
-    },
-    // Private to each person: pasted chats, cleaned, and the to-dos in them.
-    {
-      key: "/dashboard/notes",
-      group: "",
-      icon: <CommentOutlined />,
-      label: <Link href="/dashboard/notes">Chat notes</Link>,
-      title: "Chat notes",
     },
     {
       key: "/dashboard/applications",

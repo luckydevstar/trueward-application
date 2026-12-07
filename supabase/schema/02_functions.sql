@@ -1015,7 +1015,11 @@ exception when others then
 end
 $$;
 
--- Chat notes keep their own updated_at (part 1, "Chat notes").
+-- Chat notes keep their own updated_at (part 1, "Chat notes, by job").
+drop trigger if exists note_job_touch on note_job;
+create trigger note_job_touch before update on note_job
+  for each row execute function public.touch_updated_at();
+
 drop trigger if exists note_todo_touch on note_todo;
 create trigger note_todo_touch before update on note_todo
   for each row execute function public.touch_updated_at();

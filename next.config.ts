@@ -27,6 +27,12 @@ const nextConfig: NextConfig = {
         destination: "https://tailor-app.trueward.guru/:path",
         permanent: false,
       },
+      // Chat notes moved to Trueward Admin, as each admin's Jobs.
+      {
+        source: "/dashboard/notes",
+        destination: "https://admin.trueward.guru/jobs",
+        permanent: false,
+      },
     ];
   },
 };
