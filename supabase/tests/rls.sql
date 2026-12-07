@@ -2125,3 +2125,157 @@ set test.uid = '00000000-0000-0000-0000-0000000007e0';
 select 'their new admin sees them' as check,
        count(*) = 1 as expect_true from app_user where id = '00000000-0000-0000-0000-0000000007d1';
 reset role;
+
+\echo ''
+\echo '=== 29. Trueward Main: what was sent, from where, and its answers ==='
+-- A team of its own: admin h, users h1 and h2; another admin, i.
+insert into auth.users (id, email) values
+  ('00000000-0000-0000-0000-0000000008a0', 'admin_h@example.com'),
+  ('00000000-0000-0000-0000-0000000008a1', 'h1@example.com'),
+  ('00000000-0000-0000-0000-0000000008a2', 'h2@example.com'),
+  ('00000000-0000-0000-0000-0000000008b0', 'admin_i@example.com');
+update app_user set role = 'subadmin'
+ where id in ('00000000-0000-0000-0000-0000000008a0', '00000000-0000-0000-0000-0000000008b0');
+update app_user set created_by_id = '00000000-0000-0000-0000-0000000008a0'
+ where id in ('00000000-0000-0000-0000-0000000008a1', '00000000-0000-0000-0000-0000000008a2');
+
+set role authenticated;
+set test.uid = '00000000-0000-0000-0000-0000000008a0';
+insert into candidate_profile (id, full_name, email, profile, team_id, created_by)
+values ('00000000-0000-0000-0000-0000000008fd', 'Main Candidate', 'main@example.com',
+        '{"fullName":"Main","contact":{"email":"main@example.com","links":[]},"employments":[],"education":[]}'::jsonb,
+        app_team_id(), auth.uid());
+insert into profile_assignment (profile_id, user_id, team_id, assigned_by)
+values ('00000000-0000-0000-0000-0000000008fd', '00000000-0000-0000-0000-0000000008a1', app_team_id(), auth.uid());
+insert into profile_resume (id, profile_id, name, content, created_by)
+values ('00000000-0000-0000-0000-0000000008fe', '00000000-0000-0000-0000-0000000008fd',
+        'Backend', '{"summary":"Builds APIs"}', auth.uid());
+
+-- Their user applies through Main.
+set test.uid = '00000000-0000-0000-0000-0000000008a1';
+insert into application (id, title, company, job_url, profile_id, team_id, created_by,
+                         profile_resume_id, applied_country, applied_via)
+values ('00000000-0000-0000-0000-0000000008ac', 'Backend Eng', 'Main Answers Co', 'https://example.com/main',
+        '00000000-0000-0000-0000-0000000008fd', app_team_id(), auth.uid(),
+        '00000000-0000-0000-0000-0000000008fe', 'US', 'main');
+select 'a Main application keeps its resume and country' as check,
+       count(*) = 1 as expect_true from application
+ where profile_resume_id = '00000000-0000-0000-0000-0000000008fe'
+   and applied_country = 'US' and applied_via = 'main';
+do $$
+begin
+  insert into application (title, company, job_url, profile_id, team_id, created_by, applied_country)
+  values ('Backend Eng', 'Country Check Co', 'https://example.com/c',
+          '00000000-0000-0000-0000-0000000008fd', app_team_id(), auth.uid(), 'usa');
+  raise exception 'FAIL: a country that is not a two-letter code was accepted';
+exception
+  when check_violation then raise notice 'PASS: the country is an ISO code';
+end
+$$;
+do $$
+begin
+  insert into application (title, company, job_url, profile_id, team_id, created_by, applied_via)
+  values ('Backend Eng', 'Via Check Co', 'https://example.com/v',
+          '00000000-0000-0000-0000-0000000008fd', app_team_id(), auth.uid(), 'somewhere');
+  raise exception 'FAIL: an unknown applied_via was accepted';
+exception
+  when check_violation then raise notice 'PASS: applied_via names a known app';
+end
+$$;
+
+insert into application_answer (application_id, position, question, answer, language, created_by)
+values ('00000000-0000-0000-0000-0000000008ac', 0, 'Why us?', 'Porque eu gosto de APIs.', 'pt-BR', auth.uid()),
+       ('00000000-0000-0000-0000-0000000008ac', 1, 'Notice period?', 'Duas semanas.', 'pt-BR', auth.uid());
+select 'the applicant saves the answers' as check, count(*) = 2 as expect_true from application_answer;
+do $$
+begin
+  insert into application_answer (application_id, position, question, answer, language, created_by)
+  values ('00000000-0000-0000-0000-0000000008ac', 2, 'Salary?', 'Négociable', 'fr', auth.uid());
+  raise exception 'FAIL: an answer in a language Main does not offer was accepted';
+exception
+  when check_violation then raise notice 'PASS: answers are in one of the five languages';
+end
+$$;
+do $$
+begin
+  insert into application_answer (application_id, position, question, answer, created_by)
+  values ('00000000-0000-0000-0000-0000000008ac', 1, 'Again?', 'Yes', auth.uid());
+  raise exception 'FAIL: two answers in one position were accepted';
+exception
+  when unique_violation then raise notice 'PASS: one answer per position';
+end
+$$;
+do $$
+begin
+  insert into application_answer (application_id, position, question, answer, created_by)
+  values ('00000000-0000-0000-0000-0000000008ac', 3, 'Signed as?', 'Someone else', '00000000-0000-0000-0000-0000000008a2');
+  raise exception 'FAIL: an answer was stamped with someone else''s id';
+exception
+  when insufficient_privilege then raise notice 'PASS: answers carry their writer''s id';
+end
+$$;
+
+-- Their teammate, not on the profile: sees none, adds none.
+set test.uid = '00000000-0000-0000-0000-0000000008a2';
+select 'an unassigned teammate sees no answers' as check, count(*) = 0 as expect_true from application_answer;
+do $$
+begin
+  insert into application_answer (application_id, position, question, answer, created_by)
+  values ('00000000-0000-0000-0000-0000000008ac', 5, 'Planted?', 'x', auth.uid());
+  raise exception 'FAIL: a teammate added answers to someone else''s application';
+exception
+  when insufficient_privilege then raise notice 'PASS: only the applicant adds answers';
+end
+$$;
+
+-- Their admin sees and corrects them; another admin sees nothing.
+set test.uid = '00000000-0000-0000-0000-0000000008a0';
+select 'the team''s admin sees the answers' as check, count(*) = 2 as expect_true from application_answer;
+with changed as (update application_answer set answer = 'Duas a três semanas.' where position = 1 returning 1)
+select 'and may correct one' as check, count(*) = 1 as expect_true from changed;
+set test.uid = '00000000-0000-0000-0000-0000000008b0';
+select 'another admin sees none' as check, count(*) = 0 as expect_true from application_answer;
+with changed as (update application_answer set answer = 'x' returning 1)
+select 'nor changes any' as check, count(*) = 0 as expect_true from changed;
+
+-- The superadmin reads every team's, and changes none.
+set test.uid = '00000000-0000-0000-0000-00000000005a';
+select 'the superadmin sees the answers' as check, count(*) = 2 as expect_true
+  from application_answer where application_id = '00000000-0000-0000-0000-0000000008ac';
+with changed as (update application_answer set answer = 'x'
+                  where application_id = '00000000-0000-0000-0000-0000000008ac' returning 1)
+select 'and changes none' as check, count(*) = 0 as expect_true from changed;
+
+-- Taken off the profile, the applicant still sees what they sent but adds no more.
+set test.uid = '00000000-0000-0000-0000-0000000008a0';
+delete from profile_assignment
+ where profile_id = '00000000-0000-0000-0000-0000000008fd'
+   and user_id = '00000000-0000-0000-0000-0000000008a1';
+set test.uid = '00000000-0000-0000-0000-0000000008a1';
+select 'unassigned, the applicant still sees their answers' as check, count(*) = 2 as expect_true from application_answer;
+do $$
+begin
+  insert into application_answer (application_id, position, question, answer, created_by)
+  values ('00000000-0000-0000-0000-0000000008ac', 4, 'Later?', 'x', auth.uid());
+  raise exception 'FAIL: answers were added after the profile was unassigned';
+exception
+  when insufficient_privilege then raise notice 'PASS: no new answers once off the profile';
+end
+$$;
+
+-- The resume removed from the library: the application keeps its name, loses the link.
+set test.uid = '00000000-0000-0000-0000-0000000008a0';
+delete from profile_resume where id = '00000000-0000-0000-0000-0000000008fe';
+reset role;
+select 'a removed resume leaves the application, unlinked' as check,
+       (select profile_resume_id is null from application
+         where id = '00000000-0000-0000-0000-0000000008ac') as expect_true;
+
+-- Deleted, the application takes its answers with it.
+set role authenticated;
+set test.uid = '00000000-0000-0000-0000-0000000008a0';
+with gone as (delete from application where id = '00000000-0000-0000-0000-0000000008ac' returning 1)
+select 'the admin deletes the application' as check, count(*) = 1 as expect_true from gone;
+reset role;
+select 'and its answers go with it' as check, count(*) = 0 as expect_true
+  from application_answer where application_id = '00000000-0000-0000-0000-0000000008ac';

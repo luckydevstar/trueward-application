@@ -507,6 +507,74 @@ begin
 end
 $$;
 
+-- --- application answers (Trueward Main) -----------------------------------
+-- Follow their application. Seen by whoever sees it — the select below reads
+-- `application` under its own policy. Written only by the person who recorded
+-- the application, while the profile is still theirs to work; changed or
+-- removed by whoever may change the application. Deleting the application
+-- takes them with it (the foreign key's cascade, which RLS does not stop).
+
+alter table application_answer enable row level security;
+
+drop policy if exists application_answer_select on application_answer;
+create policy application_answer_select on application_answer
+  for select using (
+    exists (select 1 from application a where a.id = application_id)
+  );
+
+drop policy if exists application_answer_insert on application_answer;
+create policy application_answer_insert on application_answer
+  for insert with check (
+    created_by = auth.uid()
+    and exists (
+      select 1 from application a
+       where a.id = application_id
+         and a.created_by = auth.uid()
+         and works_in_team(a.team_id, a.profile_id)
+         and can_use_profile(a.profile_id)
+    )
+  );
+
+drop policy if exists application_answer_update on application_answer;
+create policy application_answer_update on application_answer
+  for update using (
+    exists (
+      select 1 from application a
+       where a.id = application_id
+         and works_in_team(a.team_id, a.profile_id)
+         and (is_subadmin() or a.created_by = auth.uid())
+    )
+  ) with check (
+    exists (
+      select 1 from application a
+       where a.id = application_id
+         and works_in_team(a.team_id, a.profile_id)
+         and (is_subadmin() or a.created_by = auth.uid())
+    )
+  );
+
+drop policy if exists application_answer_delete on application_answer;
+create policy application_answer_delete on application_answer
+  for delete using (
+    exists (
+      select 1 from application a
+       where a.id = application_id
+         and works_in_team(a.team_id, a.profile_id)
+         and (is_subadmin() or a.created_by = auth.uid())
+    )
+  );
+
+do $$
+begin
+  if exists (select 1 from pg_roles where rolname = 'authenticated') then
+    grant select, insert, update, delete on application_answer to authenticated;
+  end if;
+  if exists (select 1 from pg_roles where rolname = 'anon') then
+    revoke all on application_answer from anon;
+  end if;
+end
+$$;
+
 -- The files: a private bucket, `profile-files`, one folder per profile. Its
 -- policies on storage.objects are the tables' rules, keyed by the folder.
 -- Nothing in it has a public address; the apps hand out short-lived signed

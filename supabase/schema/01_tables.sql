@@ -393,6 +393,53 @@ create index if not exists application_active_idx
   on application (team_id, applied_at desc) where archived_at is null;
 
 -- --------------------------------------------------------------------------
+-- Sent from Trueward Main
+--
+-- Trueward Main (main-app.trueward.guru) applies with one of the profile's
+-- fixed resumes, from a place the IP says matches the profile's country, and
+-- writes the application's answers in one of five languages. Its rows say so:
+--
+--   profile_resume_id  the library resume that was sent. Set null if that
+--                      resume is later removed; `resume_name` keeps its name.
+--   applied_country    the ISO code of the country the request came from, by
+--                      IP — what the location check passed on.
+--   applied_via        'main' for these rows; null for the Tailor app's.
+--
+-- The answers are their own rows, in the order they were asked. They follow
+-- their application: see it, see them; delete it, they go with it.
+-- --------------------------------------------------------------------------
+
+alter table application
+  add column if not exists profile_resume_id uuid references profile_resume (id) on delete set null,
+  add column if not exists applied_country   text,
+  add column if not exists applied_via       text;
+
+-- Dropped and re-added so the definition here is always the live one.
+alter table application drop constraint if exists application_applied_country_code;
+alter table application add constraint application_applied_country_code
+  check (applied_country is null or applied_country ~ '^[A-Z]{2}$');
+alter table application drop constraint if exists application_applied_via_known;
+alter table application add constraint application_applied_via_known
+  check (applied_via is null or applied_via in ('main'));
+
+create index if not exists application_profile_resume_idx
+  on application (profile_resume_id) where profile_resume_id is not null;
+
+create table if not exists application_answer (
+  id             uuid primary key default gen_random_uuid(),
+  application_id uuid not null references application (id) on delete cascade,
+  position       smallint not null check (position between 0 and 99),
+  question       text not null check (char_length(btrim(question)) between 1 and 2000),
+  answer         text not null check (char_length(answer) <= 20000),
+  language       text not null default 'en' check (language in ('en', 'zh', 'es', 'pt-BR', 'ja')),
+  created_by     uuid references app_user (id) on delete set null,
+  created_at     timestamptz not null default now()
+);
+
+create unique index if not exists application_answer_position_key
+  on application_answer (application_id, position);
+
+-- --------------------------------------------------------------------------
 -- SSN access log
 --
 -- Every reveal is recorded. An encrypted column whose plaintext can be pulled

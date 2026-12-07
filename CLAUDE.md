@@ -86,6 +86,11 @@ them. **The profile library** (`profile_resume`, `profile_document`,
 `profile_text`, files in the private `profile-files` bucket) has no
 `team_id`: it follows its profile through `can_see_profile()` and
 `can_manage_profile()`, so the profile moves never need to know about it.
+**Trueward Main** (main-app.trueward.guru, its own repo) writes into
+`application` here, with `profile_resume_id`, `applied_country` (the ISO code
+its IP check passed on) and `applied_via = 'main'`, and its answers into
+`application_answer`, which follows its application: seen by whoever sees the
+application, written only by its applicant while the profile is theirs.
 
 Run `npm run test:rls` after touching any policy. It applies `supabase/schema/`
 to a throwaway Postgres *twice* (so a non-idempotent statement fails loudly)
