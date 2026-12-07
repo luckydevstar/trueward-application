@@ -372,7 +372,7 @@ export function InterviewForm({
             options={INTERVIEW_STATUSES.map((o) => ({
               value: o,
               label: (
-                <Tag color={STATUS[o].color} bordered={false} style={{ margin: 0 }}>
+                <Tag color={STATUS[o].color} variant="filled" style={{ margin: 0 }}>
                   {STATUS[o].label}
                 </Tag>
               ),

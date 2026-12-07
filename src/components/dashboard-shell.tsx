@@ -285,7 +285,7 @@ export function DashboardShell({ name, email, role, financeAccess = false, child
           {!narrow && (
             <Tag
               color={ROLE_META[role].color}
-              bordered={false}
+              variant="filled"
               style={{ borderRadius: 999, paddingInline: 10, fontWeight: 500 }}
             >
               {ROLE_META[role].label}
@@ -342,7 +342,7 @@ export function DashboardShell({ name, email, role, financeAccess = false, child
                 padding: narrow ? 3 : "4px 10px 4px 4px",
                 borderRadius: 999,
                 border: `1px solid ${BRAND.line}`,
-                background: "#fff",
+                background: "var(--tw-surface)",
                 font: "inherit",
               }}
             >

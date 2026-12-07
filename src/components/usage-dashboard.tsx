@@ -30,13 +30,13 @@ type Props = {
 };
 
 /*
- * One series throughout — spend — so one hue: the brand accent for marks, a
- * lighter step of it for bar tracks. Text stays in text colours; the mark
+ * One series throughout — spend — so one hue: the brand accent for marks, the
+ * suite's track tone behind bars. Text stays in text colours; the mark
  * beside a number carries the magnitude, not the number's colour.
  */
-const ACCENT = "#4f46e5";
-const TRACK = "#eef0ff";
-const GRID = "#edf0f5";
+const ACCENT = "var(--tw-accent)";
+const TRACK = "var(--tw-track)";
+const GRID = "var(--tw-line)";
 
 /** Dollars at the precision the amount needs: cents once it's real money. */
 const money = (v: number) => (v >= 1 ? `$${v.toFixed(2)}` : v === 0 ? "$0" : `$${v.toFixed(4)}`);
@@ -321,7 +321,7 @@ function DailyColumns({ daily }: { daily: Array<{ day: string; spend: number; ru
               alignItems: "flex-end",
               justifyContent: "center",
               cursor: "default",
-              background: hover === i ? "rgba(79, 70, 229, 0.06)" : "transparent",
+              background: hover === i ? "rgba(99, 102, 241, 0.1)" : "transparent",
               borderRadius: 4,
             }}
           >
@@ -341,7 +341,7 @@ function DailyColumns({ daily }: { daily: Array<{ day: string; spend: number; ru
       </div>
       <div style={{ display: "flex", gap: 2, marginTop: 6 }}>
         {daily.map((d, i) => (
-          <div key={d.day} style={{ flex: 1, textAlign: "center", fontSize: 11, color: "#64748b", whiteSpace: "nowrap" }}>
+          <div key={d.day} style={{ flex: 1, textAlign: "center", fontSize: 11, color: "var(--tw-muted)", whiteSpace: "nowrap" }}>
             {ticks.has(i) ? label(d.day) : ""}
           </div>
         ))}

@@ -235,7 +235,7 @@ export function ProfileForm({
                 <div
                   key={field.key}
                   style={{
-                    border: "1px solid #f0f0f0",
+                    border: "1px solid var(--tw-line)",
                     borderRadius: 8,
                     padding: 12,
                     marginBottom: 12,
@@ -337,7 +337,7 @@ export function ProfileForm({
                 <div
                   key={field.key}
                   style={{
-                    border: "1px solid #f0f0f0",
+                    border: "1px solid var(--tw-line)",
                     borderRadius: 8,
                     padding: 12,
                     marginBottom: 12,
@@ -435,9 +435,10 @@ export function ProfileForm({
             gap: 8,
             margin: "8px -28px 0",
             padding: "12px 28px",
-            background: "rgba(255, 255, 255, 0.92)",
+            // The card's own surface, frosted.
+            background: "rgba(17, 23, 41, 0.92)",
             backdropFilter: "blur(8px)",
-            borderTop: "1px solid #edf0f5",
+            borderTop: "1px solid var(--tw-line)",
           }}
         >
           <Button onClick={onCancel}>Cancel</Button>

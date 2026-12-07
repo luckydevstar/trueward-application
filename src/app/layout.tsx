@@ -1,5 +1,5 @@
 import { NextSSRPlugin } from "@uploadthing/react/next-ssr-plugin";
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import { extractRouterConfig } from "uploadthing/server";
 
@@ -14,6 +14,9 @@ export const metadata: Metadata = {
   title: { default: "Trueward Guru", template: "%s · Trueward Guru" },
   description: "Job application tracking and tailored resume generation",
 };
+
+// Dark throughout: the browser's own scrollbars, inputs and bar match.
+export const viewport: Viewport = { themeColor: "#0a0f1d", colorScheme: "dark" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

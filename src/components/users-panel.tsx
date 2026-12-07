@@ -249,11 +249,11 @@ export function UsersPanel({
               render: (_: unknown, row: Row) =>
                 row.kind ? (
                   <Space size={4} wrap>
-                    <Tag bordered={false} color={row.kind === "guest" ? "orange" : "geekblue"}>
+                    <Tag variant="filled" color={row.kind === "guest" ? "orange" : "geekblue"}>
                       {row.kind === "guest" ? "Guest" : "Internal"}
                     </Tag>
                     {row.financeManager && (
-                      <Tag bordered={false} color="purple">
+                      <Tag variant="filled" color="purple">
                         Finance manager
                       </Tag>
                     )}

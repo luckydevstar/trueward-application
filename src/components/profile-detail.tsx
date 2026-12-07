@@ -314,7 +314,7 @@ export function ProfileDetail({
                             style={{ objectFit: "cover", borderRadius: 4 }}
                           />
                         ) : (
-                          <FileOutlined style={{ fontSize: 22, color: "#64748b" }} />
+                          <FileOutlined style={{ fontSize: 22, color: "var(--tw-muted)" }} />
                         )
                       }
                       title={

@@ -225,7 +225,7 @@ export function GenerationSettings({
               reason by default.
             </Typography.Paragraph>
 
-            <div style={{ marginTop: 16, padding: 14, borderRadius: 10, background: "#f5f7ff" }}>
+            <div style={{ marginTop: 16, padding: 14, borderRadius: 10, background: "var(--tw-accent-soft)" }}>
               <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                 {observed?.avgCostUsd != null
                   ? `Observed over ${observed.runs} run${observed.runs === 1 ? "" : "s"}`
@@ -278,7 +278,7 @@ export function GenerationSettings({
                           builder can render, with the profile&apos;s employment ids as
                           the only allowed values. Names and contact details are not sent.
                         </Typography.Paragraph>
-                        <pre style={{ whiteSpace: "pre-wrap", fontSize: 12, background: "#f8fafc", padding: 12, borderRadius: 8, margin: 0 }}>
+                        <pre style={{ whiteSpace: "pre-wrap", fontSize: 12, background: "var(--tw-elevated)", padding: 12, borderRadius: 8, margin: 0 }}>
                           {OUTPUT_CONTRACT}
                         </pre>
                       </>
@@ -471,7 +471,7 @@ function PromptLibrary({
                 alignItems: "center",
                 gap: 12,
                 padding: "10px 4px",
-                borderBottom: "1px solid #edf0f5",
+                borderBottom: "1px solid var(--tw-line)",
               }}
             >
               <Radio value={p.id} aria-label={`Use ${p.name}`} />

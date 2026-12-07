@@ -158,7 +158,7 @@ export function WorkflowGuide({ role }: { role: UserRole }) {
       style={{ marginBottom: 16 }}
       title={
         <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-          <BulbOutlined style={{ color: "#4f46e5" }} />
+          <BulbOutlined style={{ color: "var(--tw-accent)" }} />
           How it works
         </span>
       }
@@ -284,8 +284,8 @@ const GUIDE_CSS = `
   gap: 4px;
   padding: 14px 10px;
   border-radius: 12px;
-  background: #f8fafc;
-  border: 1px solid #edf0f5;
+  background: var(--tw-elevated);
+  border: 1px solid var(--tw-line);
 }
 .tw-node-icon {
   width: 32px;
@@ -293,23 +293,23 @@ const GUIDE_CSS = `
   border-radius: 9px;
   display: grid;
   place-items: center;
-  background: #eef0ff;
-  color: #4f46e5;
+  background: var(--tw-accent-soft);
+  color: var(--tw-accent);
   font-size: 15px;
   margin-bottom: 2px;
 }
-.tw-node-title { font-weight: 600; font-size: 14px; color: #0f172a; }
-.tw-node-note { font-size: 12px; color: #64748b; }
+.tw-node-title { font-weight: 600; font-size: 14px; color: var(--tw-ink); }
+.tw-node-note { font-size: 12px; color: var(--tw-muted); }
 .tw-plus, .tw-arrow {
   align-self: center;
-  color: #94a3b8;
+  color: var(--tw-faint);
   font-size: 14px;
   flex: 0 0 auto;
 }
 .tw-plus { font-size: 18px; font-weight: 300; }
 .tw-down {
   text-align: center;
-  color: #94a3b8;
+  color: var(--tw-faint);
   margin: 8px 0;
 }
 .tw-core {
@@ -320,21 +320,21 @@ const GUIDE_CSS = `
   gap: 4px;
   padding: 16px;
   border-radius: 12px;
-  border: 1px solid #c7d2fe;
-  background: linear-gradient(180deg, #f5f7ff 0%, #ffffff 100%);
+  border: 1px solid rgba(129, 140, 248, 0.38);
+  background: linear-gradient(180deg, var(--tw-accent-soft) 0%, transparent 100%);
 }
 .tw-core-title {
   font-weight: 600;
   font-size: 15px;
-  color: #0f172a;
+  color: var(--tw-ink);
   display: inline-flex;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
   justify-content: center;
 }
-.tw-core-title .anticon { color: #4f46e5; }
-.tw-core-note { font-size: 13px; color: #64748b; max-width: 560px; }
+.tw-core-title .anticon { color: var(--tw-accent); }
+.tw-core-note { font-size: 13px; color: var(--tw-muted); max-width: 560px; }
 
 .tw-steps {
   list-style: none;
@@ -349,7 +349,7 @@ const GUIDE_CSS = `
   gap: 12px;
   padding: 14px;
   border-radius: 12px;
-  border: 1px solid #edf0f5;
+  border: 1px solid var(--tw-line);
 }
 .tw-step-n {
   flex: 0 0 auto;
@@ -358,14 +358,14 @@ const GUIDE_CSS = `
   border-radius: 999px;
   display: grid;
   place-items: center;
-  background: #4f46e5;
+  background: var(--tw-accent-strong);
   color: #fff;
   font-size: 12px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
-.tw-step-title { font-weight: 600; font-size: 14px; color: #0f172a; margin-bottom: 2px; }
-.tw-step-body { font-size: 13px; color: #475569; line-height: 1.5; }
+.tw-step-title { font-weight: 600; font-size: 14px; color: var(--tw-ink); margin-bottom: 2px; }
+.tw-step-body { font-size: 13px; color: var(--tw-text); line-height: 1.5; }
 .tw-step-link {
   display: inline-flex;
   align-items: center;
@@ -373,7 +373,7 @@ const GUIDE_CSS = `
   margin-top: 6px;
   font-size: 13px;
   font-weight: 500;
-  color: #4f46e5 !important;
+  color: var(--tw-accent) !important;
 }
 .tw-step-link:hover { text-decoration: underline; }
 

@@ -80,8 +80,8 @@ export function ResizableTitle(
     ...rest.style,
     position: "relative" as const,
     ...(movable ? { paddingLeft: 22 } : {}),
-    ...(drop === "before" ? { boxShadow: "inset 3px 0 0 #4f46e5" } : {}),
-    ...(drop === "after" ? { boxShadow: "inset -3px 0 0 #4f46e5" } : {}),
+    ...(drop === "before" ? { boxShadow: "inset 3px 0 0 var(--tw-accent)" } : {}),
+    ...(drop === "after" ? { boxShadow: "inset -3px 0 0 var(--tw-accent)" } : {}),
   };
 
   if (!width) {
@@ -143,14 +143,14 @@ export const COLUMN_GRIP_CSS = `
     width: 16px;
     height: 22px;
     border-radius: 4px;
-    color: #94a3b8;
+    color: var(--tw-muted);
     cursor: grab;
     opacity: 0.35;
     transition: opacity 0.15s ease, background 0.15s ease;
   }
   th:hover > .tw-col-grip,
   .tw-col-grip:focus-visible { opacity: 1; }
-  .tw-col-grip:hover { background: #eef2ff; color: #4f46e5; }
+  .tw-col-grip:hover { background: var(--tw-accent-soft); color: var(--tw-accent); }
   .tw-col-grip:active { cursor: grabbing; }
 `;
 

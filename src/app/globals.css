@@ -2,10 +2,38 @@
  * Antd injects its own reset through cssinjs, so this file stays thin — more
  * than this competes with the component styles rather than complementing them.
  *
- * Deliberately no `prefers-color-scheme` block: antd's palette comes from the
- * theme tokens in src/lib/theme.ts, and a CSS-level dark mode here would only
- * repaint the page chrome while every antd surface stayed light.
+ * Dark only, deliberately — no `prefers-color-scheme` block and no toggle:
+ * antd's palette comes from the theme tokens in src/lib/theme.ts, and the
+ * variables below carry the same values for inline styles antd tokens cannot
+ * reach. Every Trueward app uses this palette, so moving between them feels
+ * like one product.
  */
+
+:root {
+  color-scheme: dark;
+  --tw-accent: #818cf8;
+  --tw-accent-strong: #6366f1;
+  --tw-accent-soft: rgba(99, 102, 241, 0.16);
+  --tw-gradient: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+  --tw-ink: #e7ebf5;
+  --tw-text: #c4cbdb;
+  --tw-muted: #8f99b3;
+  --tw-faint: #5f6a85;
+  --tw-line: #1d2640;
+  --tw-line-strong: #29344f;
+  --tw-page: #0a0f1d;
+  --tw-surface: #111729;
+  --tw-elevated: #182036;
+  --tw-hover: rgba(148, 163, 184, 0.08);
+  --tw-header: rgba(10, 15, 29, 0.78);
+  --tw-track: #1e2742;
+  --tw-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 24px 48px -24px rgba(0, 0, 0, 0.7);
+  --tw-in: #4ade80;
+  --tw-out: #f87171;
+  --tw-fee: #fbbf24;
+  --tw-transfer: #22d3ee;
+  --tw-danger: #f87171;
+}
 
 /* `clip`, not `hidden`: `hidden` on body makes it a scroll container that
    never scrolls, and every `position: sticky` inside it — the dashboard
@@ -18,8 +46,8 @@ body {
 
 body {
   margin: 0;
-  background: #f5f7fb;
-  color: #0f172a;
+  background: var(--tw-page);
+  color: var(--tw-ink);
   font-family: var(--font-sans), -apple-system, BlinkMacSystemFont, "Segoe UI",
     Roboto, sans-serif;
   font-feature-settings: "cv11", "ss01";
@@ -37,14 +65,14 @@ a {
 }
 
 ::selection {
-  background: rgba(99, 102, 241, 0.22);
+  background: rgba(99, 102, 241, 0.4);
 }
 
 /* Thin, quiet scrollbars: the wide grids scroll a lot, and the platform
    default is a grey bar heavier than anything else on the page. */
 * {
   scrollbar-width: thin;
-  scrollbar-color: #cbd5e1 transparent;
+  scrollbar-color: #334155 transparent;
 }
 
 /* Cards that are links or summaries lift slightly under the pointer. */
@@ -55,7 +83,7 @@ a {
 }
 .tw-lift:hover {
   transform: translateY(-2px);
-  box-shadow: 0 10px 24px -12px rgba(15, 23, 42, 0.18);
+  box-shadow: 0 10px 24px -12px rgba(0, 0, 0, 0.6);
 }
 
 @media (prefers-reduced-motion: reduce) {

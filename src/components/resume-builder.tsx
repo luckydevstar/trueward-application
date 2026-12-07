@@ -24,6 +24,7 @@ import {
   Button,
   Card,
   Col,
+  ConfigProvider,
   Divider,
   Empty,
   Input,
@@ -83,6 +84,7 @@ import { coerceChoice } from "@/lib/style-access";
 import { createClient } from "@/lib/supabase/client";
 import { useUploadThing } from "@/lib/uploadthing";
 import { formatDate } from "@/lib/status";
+import { paperTheme } from "@/lib/theme";
 import type { ResumeJobRow, ResumeStyle } from "@/lib/supabase/types";
 
 type ProfileOption = {
@@ -1046,7 +1048,7 @@ export function ResumeBuilder({
           zIndex: 15,
           margin: "-12px -4px 16px",
           padding: "12px 4px",
-          background: "#f5f7fb",
+          background: "var(--tw-page)",
           width: "calc(100% + 8px)",
           display: "flex",
           flexWrap: "wrap",
@@ -1728,8 +1730,8 @@ export function ResumeBuilder({
                   flex: 1,
                   minHeight: 0,
                   overflowY: "auto",
-                  // The sheet reads as paper against the dashboard's grey.
-                  background: "#f1f4f9",
+                  // The sheet reads as paper against the dark around it.
+                  background: "var(--tw-page)",
                   padding: 16,
                 },
               }}
@@ -1777,8 +1779,10 @@ export function ResumeBuilder({
   );
 }
 
+// Paper, so it stays light on the dark page — see paperTheme.
 const SHEET: React.CSSProperties = {
   background: "#fff",
+  color: "#0f172a",
   padding: "24px 28px",
   border: "1px solid #eef0f2",
   borderRadius: 6,
@@ -1803,67 +1807,71 @@ function ProfileOnlyPreview({
   );
 
   return (
-    <div style={SHEET}>
-      <Typography.Title level={4} style={{ marginBottom: 0 }}>
-        {profile.fullName}
-      </Typography.Title>
-      <Typography.Text type="secondary" italic>
-        Target role — from your content JSON
-      </Typography.Text>
-
-      <div style={{ marginTop: 4 }}>
-        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-          {/* Same builder the PDF uses, so the header settings behave
-              identically here and in the rendered document. */}
-          {headerSegments(profile.contact, resolveHeaderFields(style.header))
-            .map((s) => s.text)
-            .join("  ·  ")}
+    // Paper stays paper: white with dark text, the way the PDF prints, on the
+    // dark page — so antd inside it takes the light theme.
+    <ConfigProvider theme={paperTheme}>
+      <div style={SHEET}>
+        <Typography.Title level={4} style={{ marginBottom: 0 }}>
+          {profile.fullName}
+        </Typography.Title>
+        <Typography.Text type="secondary" italic>
+          Target role — from your content JSON
         </Typography.Text>
+
+        <div style={{ marginTop: 4 }}>
+          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+            {/* Same builder the PDF uses, so the header settings behave
+                identically here and in the rendered document. */}
+            {headerSegments(profile.contact, resolveHeaderFields(style.header))
+              .map((s) => s.text)
+              .join("  ·  ")}
+          </Typography.Text>
+        </div>
+
+        <Divider style={{ margin: "12px 0" }} />
+        <Typography.Paragraph type="secondary" italic style={{ marginBottom: 8 }}>
+          Summary, skills and bullet points come from the content JSON on the
+          left. Everything below is already on file.
+        </Typography.Paragraph>
+
+        {employments.length > 0 && (
+          <>
+            <Typography.Text strong>Experience</Typography.Text>
+            {employments.map((e) => (
+              <div key={e.id} style={{ margin: "8px 0 12px" }}>
+                <Typography.Text>{e.company}</Typography.Text>
+                <Tag style={{ marginLeft: 6 }}>{e.id}</Tag>
+                <div>
+                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                    {e.location ? `${e.location} · ` : ""}
+                    {formatMonthYear(e.startDate)} –{" "}
+                    {formatMonthYear(e.endDate ?? null, "Present")}
+                  </Typography.Text>
+                </div>
+              </div>
+            ))}
+          </>
+        )}
+
+        {profile.education.length > 0 && (
+          <>
+            <Divider style={{ margin: "12px 0" }} />
+            <Typography.Text strong>Education</Typography.Text>
+            {profile.education.map((e) => (
+              <div key={`${e.school}-${e.degree}`} style={{ marginTop: 6 }}>
+                <Typography.Text>{e.degree}</Typography.Text>
+                <div>
+                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                    {e.school}
+                    {e.year || e.startYear ? ` · ${educationYears(e)}` : ""}
+                  </Typography.Text>
+                </div>
+              </div>
+            ))}
+          </>
+        )}
       </div>
-
-      <Divider style={{ margin: "12px 0" }} />
-      <Typography.Paragraph type="secondary" italic style={{ marginBottom: 8 }}>
-        Summary, skills and bullet points come from the content JSON on the
-        left. Everything below is already on file.
-      </Typography.Paragraph>
-
-      {employments.length > 0 && (
-        <>
-          <Typography.Text strong>Experience</Typography.Text>
-          {employments.map((e) => (
-            <div key={e.id} style={{ margin: "8px 0 12px" }}>
-              <Typography.Text>{e.company}</Typography.Text>
-              <Tag style={{ marginLeft: 6 }}>{e.id}</Tag>
-              <div>
-                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                  {e.location ? `${e.location} · ` : ""}
-                  {formatMonthYear(e.startDate)} –{" "}
-                  {formatMonthYear(e.endDate ?? null, "Present")}
-                </Typography.Text>
-              </div>
-            </div>
-          ))}
-        </>
-      )}
-
-      {profile.education.length > 0 && (
-        <>
-          <Divider style={{ margin: "12px 0" }} />
-          <Typography.Text strong>Education</Typography.Text>
-          {profile.education.map((e) => (
-            <div key={`${e.school}-${e.degree}`} style={{ marginTop: 6 }}>
-              <Typography.Text>{e.degree}</Typography.Text>
-              <div>
-                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                  {e.school}
-                  {e.year || e.startYear ? ` · ${educationYears(e)}` : ""}
-                </Typography.Text>
-              </div>
-            </div>
-          ))}
-        </>
-      )}
-    </div>
+    </ConfigProvider>
   );
 }
 
@@ -1900,8 +1908,8 @@ function StepCard({
             placeItems: "center",
             fontSize: 12,
             fontWeight: 600,
-            color: "#4f46e5",
-            background: "#eef0ff",
+            color: "var(--tw-accent)",
+            background: "var(--tw-accent-soft)",
           }}
         >
           {number}
@@ -1968,15 +1976,15 @@ function GenerationsList({
           : null;
 
         const icon = waiting ? (
-          <ClockCircleOutlined style={{ color: "var(--tw-muted, #94a3b8)" }} />
+          <ClockCircleOutlined style={{ color: "var(--tw-muted)" }} />
         ) : running ? (
-          <LoadingOutlined style={{ color: "#4f46e5" }} />
+          <LoadingOutlined style={{ color: "var(--tw-accent)" }} />
         ) : failed ? (
-          <CloseCircleFilled style={{ color: "#dc2626" }} />
+          <CloseCircleFilled style={{ color: "#f87171" }} />
         ) : job.valid ? (
-          <CheckCircleFilled style={{ color: "#16a34a" }} />
+          <CheckCircleFilled style={{ color: "#4ade80" }} />
         ) : (
-          <ExclamationCircleFilled style={{ color: "#d97706" }} />
+          <ExclamationCircleFilled style={{ color: "#fbbf24" }} />
         );
 
         const detail = waiting
@@ -2007,8 +2015,8 @@ function GenerationsList({
               gap: 10,
               padding: "8px 10px",
               borderRadius: 10,
-              background: open ? "#eef0ff" : "transparent",
-              boxShadow: open ? "inset 3px 0 0 #4f46e5" : undefined,
+              background: open ? "var(--tw-accent-soft)" : "transparent",
+              boxShadow: open ? "inset 3px 0 0 var(--tw-accent)" : undefined,
             }}
           >
             <span aria-hidden style={{ fontSize: 16, lineHeight: 1 }}>
@@ -2031,7 +2039,7 @@ function GenerationsList({
                 style={{
                   fontSize: 13,
                   fontWeight: 500,
-                  color: "#0f172a",
+                  color: "var(--tw-ink)",
                   whiteSpace: "nowrap",
                   overflow: "hidden",
                   textOverflow: "ellipsis",
@@ -2042,7 +2050,7 @@ function GenerationsList({
               <div
                 style={{
                   fontSize: 12,
-                  color: failed ? "#b91c1c" : "#64748b",
+                  color: failed ? "var(--tw-danger)" : "var(--tw-muted)",
                   whiteSpace: "nowrap",
                   overflow: "hidden",
                   textOverflow: "ellipsis",
@@ -2053,7 +2061,7 @@ function GenerationsList({
               </div>
             </div>
             {job.application_id && (
-              <Tag color="green" bordered={false} style={{ margin: 0 }}>
+              <Tag color="green" variant="filled" style={{ margin: 0 }}>
                 Tracked
               </Tag>
             )}

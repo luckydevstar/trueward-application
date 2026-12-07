@@ -80,8 +80,8 @@ export function ResumeStyleToolbar({
         gap: 4,
         rowGap: 8,
         padding: "8px 12px",
-        background: "#fff",
-        border: "1px solid #e5e7eb",
+        background: "var(--tw-surface)",
+        border: "1px solid var(--tw-line-strong)",
         borderRadius: 8,
       }}
     >
@@ -127,11 +127,11 @@ export function ResumeStyleToolbar({
             popupRender={() => (
               <div
                 style={{
-                  background: "#fff",
-                  border: "1px solid #e5e7eb",
+                  background: "var(--tw-elevated)",
+                  border: "1px solid var(--tw-line-strong)",
                   borderRadius: 8,
                   padding: 12,
-                  boxShadow: "0 6px 16px rgba(0,0,0,.08)",
+                  boxShadow: "0 6px 16px rgba(0, 0, 0, 0.45)",
                 }}
               >
                 <Typography.Text
@@ -201,9 +201,11 @@ export function ResumeStyleToolbar({
                     padding: 0,
                     cursor: "pointer",
                     background: ACCENT_CSS[name],
+                    // The swatch is the colour as printed; on the dark strip its
+                    // ring is lifted toward white so the deep accents still show.
                     boxShadow: selected
-                      ? `0 0 0 2px #fff, 0 0 0 4px ${ACCENT_CSS[name]}`
-                      : "inset 0 0 0 1px rgba(0,0,0,0.08)",
+                      ? `0 0 0 2px var(--tw-surface), 0 0 0 4px color-mix(in srgb, ${ACCENT_CSS[name]} 55%, #fff)`
+                      : "inset 0 0 0 1px rgba(255, 255, 255, 0.14)",
                   }}
                 />
               </Tooltip>

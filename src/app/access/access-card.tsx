@@ -26,37 +26,37 @@ type Props = {
 const LOOK: Record<Props["status"], { icon: ReactNode; tint: string; title: string; body: string }> = {
   unknown: {
     icon: <LockFilled />,
-    tint: "#4f46e5",
+    tint: "#818cf8",
     title: "This device isn't approved yet",
     body: "Trueward sites only open on devices the admin has approved. Ask for access below — once it's approved, this page lets you straight in.",
   },
   not_permitted: {
     icon: <LockFilled />,
-    tint: "#4f46e5",
+    tint: "#818cf8",
     title: "Not approved for this site",
     body: "This device is approved for other Trueward sites, but not this one. Ask for this one too.",
   },
   pending: {
     icon: <ClockCircleFilled />,
-    tint: "#d97706",
+    tint: "#fbbf24",
     title: "Waiting for approval",
     body: "Your request is with the admin. As soon as it's approved, this page lets you in — check again any time.",
   },
   blocked: {
     icon: <StopFilled />,
-    tint: "#dc2626",
+    tint: "#f87171",
     title: "This device has been blocked",
     body: "It can't open Trueward sites. If you think that's a mistake, contact the admin.",
   },
   unknown_app: {
     icon: <WarningFilled />,
-    tint: "#d97706",
+    tint: "#fbbf24",
     title: "This site isn't set up yet",
     body: "The admin needs to register this site with the device gate.",
   },
   error: {
     icon: <WarningFilled />,
-    tint: "#d97706",
+    tint: "#fbbf24",
     title: "Couldn't check this device",
     body: "Something went wrong on our side. Try again in a moment.",
   },
@@ -101,9 +101,9 @@ export function AccessCard({ site, status, code, contact }: Props) {
         placeItems: "center",
         padding: 24,
         background: `
-          radial-gradient(60rem 40rem at 10% -10%, rgba(99, 102, 241, 0.18), transparent 60%),
-          radial-gradient(50rem 36rem at 110% 110%, rgba(139, 92, 246, 0.16), transparent 60%),
-          #f5f7fb`,
+          radial-gradient(60rem 40rem at 10% -10%, rgba(99, 102, 241, 0.22), transparent 60%),
+          radial-gradient(50rem 36rem at 110% 110%, rgba(139, 92, 246, 0.14), transparent 60%),
+          var(--tw-page)`,
       }}
     >
       <Card
@@ -111,7 +111,7 @@ export function AccessCard({ site, status, code, contact }: Props) {
         style={{
           width: "100%",
           maxWidth: 440,
-          boxShadow: "0 1px 2px rgba(15, 23, 42, 0.04), 0 24px 48px -24px rgba(15, 23, 42, 0.25)",
+          boxShadow: "var(--tw-shadow)",
         }}
         styles={{ body: { padding: 32 } }}
       >
@@ -148,19 +148,19 @@ export function AccessCard({ site, status, code, contact }: Props) {
               gap: 12,
               padding: "12px 14px",
               borderRadius: 10,
-              background: "#f5f7ff",
+              background: "var(--tw-accent-soft)",
               marginBottom: 20,
             }}
           >
             <div>
-              <div style={{ fontSize: 11, color: "#64748b" }}>Device code</div>
+              <div style={{ fontSize: 11, color: "var(--tw-muted)" }}>Device code</div>
               <div
                 style={{
                   fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
                   fontSize: 20,
                   fontWeight: 600,
                   letterSpacing: "0.08em",
-                  color: "#0f172a",
+                  color: "var(--tw-ink)",
                 }}
               >
                 {code}

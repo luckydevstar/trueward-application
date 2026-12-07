@@ -395,7 +395,7 @@ export function InterviewsSheet({
                 >
                   <span>
                     {r.application && (
-                      <span className="tw-num" style={{ color: "#64748b", marginInlineEnd: 6 }}>
+                      <span className="tw-num" style={{ color: "var(--tw-muted)", marginInlineEnd: 6 }}>
                         {applicationNo(r.application.no, r.application.part)}
                       </span>
                     )}
@@ -463,7 +463,7 @@ export function InterviewsSheet({
                     options={INTERVIEW_STATUSES.map((o) => ({
                       value: o,
                       label: (
-                        <Tag color={STATUS[o].color} bordered={false} style={{ margin: 0 }}>
+                        <Tag color={STATUS[o].color} variant="filled" style={{ margin: 0 }}>
                           {STATUS[o].label}
                         </Tag>
                       ),
@@ -471,7 +471,7 @@ export function InterviewsSheet({
                   />
                 ) : (
                   <Tooltip title="Marked by whoever booked it, or the super admin">
-                    <Tag color={STATUS[value].color} bordered={false}>
+                    <Tag color={STATUS[value].color} variant="filled">
                       {STATUS[value].label}
                     </Tag>
                   </Tooltip>
@@ -543,9 +543,9 @@ export function InterviewsSheet({
         .tw-sheet td { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .tw-sheet .react-resizable-handle { touch-action: none; }
         .tw-sheet .tw-link { cursor: pointer; }
-        .tw-today > td { background: #faf5ff !important; }
-        .tw-focus > td { background: #fef9c3 !important; }
-        .tw-focus > td:first-child { box-shadow: inset 3px 0 0 #eab308; }
+        .tw-today > td { background: rgba(168, 85, 247, 0.08) !important; }
+        .tw-focus > td { background: rgba(234, 179, 8, 0.14) !important; }
+        .tw-focus > td:first-child { box-shadow: inset 3px 0 0 #facc15; }
       `}</style>
     </>
   );

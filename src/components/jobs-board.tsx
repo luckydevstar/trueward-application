@@ -86,11 +86,11 @@ const BLANK: Draft = { id: null, title: "", company: "", url: "", description: "
 
 function ResumeTag({ resume }: { resume: BoardJob["resume"] }) {
   if (!resume) return <Typography.Text type="secondary">—</Typography.Text>;
-  if (resume.tracked) return <Tag color="green" bordered={false}>Applied</Tag>;
-  if (resume.status === "queued") return <Tag bordered={false}>Waiting</Tag>;
+  if (resume.tracked) return <Tag color="green" variant="filled">Applied</Tag>;
+  if (resume.status === "queued") return <Tag variant="filled">Waiting</Tag>;
   if (resume.status === "running") {
     return (
-      <Tag icon={<SyncOutlined spin />} color="processing" bordered={false}>
+      <Tag icon={<SyncOutlined spin />} color="processing" variant="filled">
         Generating
       </Tag>
     );
@@ -98,15 +98,15 @@ function ResumeTag({ resume }: { resume: BoardJob["resume"] }) {
   if (resume.status === "failed") {
     return (
       <Tooltip title={resume.error}>
-        <Tag color="red" bordered={false}>Failed</Tag>
+        <Tag color="red" variant="filled">Failed</Tag>
       </Tooltip>
     );
   }
   return resume.valid ? (
-    <Tag color="blue" bordered={false}>Ready</Tag>
+    <Tag color="blue" variant="filled">Ready</Tag>
   ) : (
     <Tooltip title="Open it in the builder to fix what didn't validate.">
-      <Tag color="orange" bordered={false}>Needs a fix</Tag>
+      <Tag color="orange" variant="filled">Needs a fix</Tag>
     </Tooltip>
   );
 }
@@ -377,7 +377,7 @@ export function JobsBoard({ userId, profiles, profileId, openJobId, jobs }: Prop
                   margin: "0 16px 12px",
                   padding: "10px 12px",
                   borderRadius: 10,
-                  background: "#eef2ff",
+                  background: "var(--tw-accent-soft)",
                 }}
               >
                 <Typography.Text strong>{selected.length} selected</Typography.Text>
@@ -485,7 +485,7 @@ export function JobsBoard({ userId, profiles, profileId, openJobId, jobs }: Prop
                         {j.applications.map((a) => (
                           <Tooltip key={a.no} title={`${a.status}${a.mine ? "" : " · another profile"} — open in Applications`}>
                             <Link href={`/dashboard/applications?q=${a.no}`} onClick={(e) => e.stopPropagation()}>
-                              <Tag color={a.mine ? "green" : undefined} bordered={false} style={{ marginInlineEnd: 0 }}>
+                              <Tag color={a.mine ? "green" : undefined} variant="filled" style={{ marginInlineEnd: 0 }}>
                                 {a.no}
                               </Tag>
                             </Link>
@@ -602,7 +602,7 @@ export function JobsBoard({ userId, profiles, profileId, openJobId, jobs }: Prop
                       marginTop: 6,
                       padding: "12px 14px",
                       borderRadius: 10,
-                      background: "#f8fafc",
+                      background: "var(--tw-elevated)",
                       display: "flex",
                       flexDirection: "column",
                       gap: 8,
@@ -621,7 +621,7 @@ export function JobsBoard({ userId, profiles, profileId, openJobId, jobs }: Prop
                       Applications:{" "}
                       {openJob.applications.length ? (
                         openJob.applications.map((a) => (
-                          <Tag key={a.no} color={a.mine ? "green" : undefined} bordered={false}>
+                          <Tag key={a.no} color={a.mine ? "green" : undefined} variant="filled">
                             {a.no} · {a.status}
                           </Tag>
                         ))

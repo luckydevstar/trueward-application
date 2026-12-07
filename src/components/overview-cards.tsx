@@ -54,12 +54,12 @@ function NextCard({
   return (
     <Link href={href} style={{ display: "block", height: "100%" }}>
       <Card variant="borderless" className="tw-shine" style={{ height: "100%" }} styles={{ body: { padding: 20 } }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 10, color: "#4f46e5", fontWeight: 600 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, color: "var(--tw-accent)", fontWeight: 600 }}>
           {icon}
           <span>{title}</span>
           <ArrowRightOutlined style={{ marginLeft: "auto", fontSize: 12 }} />
         </div>
-        <div style={{ fontSize: 28, fontWeight: 650, color: "#0f172a", margin: "6px 0 2px", letterSpacing: "-0.02em" }}>
+        <div style={{ fontSize: 28, fontWeight: 650, color: "var(--tw-ink)", margin: "6px 0 2px", letterSpacing: "-0.02em" }}>
           {value}
         </div>
         <Typography.Text type="secondary" style={{ fontSize: 13 }}>
@@ -75,11 +75,11 @@ const when = (iso: string) =>
 
 /** An icon and a tint per card, so the row reads at a glance before the numbers. */
 const STATUS_LOOK: Record<ApplicationStatus, { icon: ReactNode; tint: string; ink: string }> = {
-  applied: { icon: <SendOutlined />, tint: "#eef2ff", ink: "#4f46e5" },
-  viewed: { icon: <EyeOutlined />, tint: "#fef9c3", ink: "#a16207" },
-  interviewing: { icon: <MessageOutlined />, tint: "#f3e8ff", ink: "#7e22ce" },
-  offer: { icon: <CheckCircleOutlined />, tint: "#dcfce7", ink: "#15803d" },
-  rejected: { icon: <CloseCircleOutlined />, tint: "#fee2e2", ink: "#b91c1c" },
+  applied: { icon: <SendOutlined />, tint: "rgba(99, 102, 241, 0.2)", ink: "#a5b4fc" },
+  viewed: { icon: <EyeOutlined />, tint: "rgba(234, 179, 8, 0.18)", ink: "#fde047" },
+  interviewing: { icon: <MessageOutlined />, tint: "rgba(168, 85, 247, 0.2)", ink: "#d8b4fe" },
+  offer: { icon: <CheckCircleOutlined />, tint: "rgba(34, 197, 94, 0.18)", ink: "#86efac" },
+  rejected: { icon: <CloseCircleOutlined />, tint: "rgba(239, 68, 68, 0.18)", ink: "#fca5a5" },
 };
 
 function Stat({
@@ -188,8 +188,8 @@ export function OverviewCards({ total, byStatus, unbilled, role, next }: Props) 
             value={unbilled}
             href="/dashboard/applications?billing=unbilled"
             icon={<DollarOutlined />}
-            tint="#ffedd5"
-            ink="#c2410c"
+            tint="rgba(249, 115, 22, 0.18)"
+            ink="#fdba74"
           />
         </Col>
       </Row>
@@ -200,11 +200,11 @@ export function OverviewCards({ total, byStatus, unbilled, role, next }: Props) 
             description={
               <>
                 Nothing recorded yet.{" "}
-                <Link href="/dashboard/jobs" style={{ color: "#4f46e5" }}>
+                <Link href="/dashboard/jobs" style={{ color: "var(--tw-accent)" }}>
                   Add your first jobs
                 </Link>
                 , or{" "}
-                <Link href="/dashboard/applications" style={{ color: "#4f46e5" }}>
+                <Link href="/dashboard/applications" style={{ color: "var(--tw-accent)" }}>
                   record an application
                 </Link>
                 .

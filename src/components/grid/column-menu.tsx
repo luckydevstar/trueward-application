@@ -43,7 +43,7 @@ export function ColumnMenu({
               onChange={() => onToggle(c.key)}
               style={{ flex: 1, minWidth: 0 }}
             >
-              <span style={{ color: isHidden ? "#94a3b8" : undefined }}>{c.label}</span>
+              <span style={{ color: isHidden ? "var(--tw-faint)" : undefined }}>{c.label}</span>
             </Checkbox>
             <Button
               size="small"

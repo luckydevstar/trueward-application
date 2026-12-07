@@ -55,7 +55,7 @@ export function AccountPanel({ id, name, email, role }: { id: string; name: stri
             variant="borderless"
             title={
               <span>
-                <UserOutlined style={{ marginRight: 8, color: "#4f46e5" }} />
+                <UserOutlined style={{ marginRight: 8, color: "var(--tw-accent)" }} />
                 Profile
               </span>
             }
@@ -82,7 +82,7 @@ export function AccountPanel({ id, name, email, role }: { id: string; name: stri
             variant="borderless"
             title={
               <span>
-                <LockOutlined style={{ marginRight: 8, color: "#4f46e5" }} />
+                <LockOutlined style={{ marginRight: 8, color: "var(--tw-accent)" }} />
                 Password
               </span>
             }

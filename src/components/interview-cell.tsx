@@ -77,7 +77,7 @@ export function InterviewCell({
                 options={Object.entries(STATUS).map(([value, o]) => ({ value: value as InterviewStatus, label: o.label }))}
               />
             ) : (
-              <Tag color={tag.color} bordered={false} style={{ margin: 0 }}>
+              <Tag color={tag.color} variant="filled" style={{ margin: 0 }}>
                 {tag.label}
               </Tag>
             )}
@@ -98,7 +98,7 @@ export function InterviewCell({
         type="button"
         style={{ all: "unset", cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 6 }}
       >
-        <Tag color={look.color} bordered={false} style={{ margin: 0 }}>
+        <Tag color={look.color} variant="filled" style={{ margin: 0 }}>
           {look.label}
         </Tag>
         {interviews.length > 1 && (

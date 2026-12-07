@@ -827,7 +827,7 @@ export function ApplicationsGrid({
           />
         ) : (
           <Marquee title={value ?? undefined}>
-            <span style={{ color: value ? undefined : "#94a3b8" }}>
+            <span style={{ color: value ? undefined : "var(--tw-faint)" }}>
               {value || "—"}
             </span>
           </Marquee>
@@ -1110,7 +1110,7 @@ export function ApplicationsGrid({
       label: "Resume",
       flex: "1 1 150px",
       node: (
-        <div style={{ height: 32, display: "flex", alignItems: "center", padding: "0 4px 0 11px", border: "1px solid #e5e7eb", borderRadius: 8 }}>
+        <div style={{ height: 32, display: "flex", alignItems: "center", padding: "0 4px 0 11px", border: "1px solid var(--tw-line-strong)", borderRadius: 8 }}>
           <ResumeCell
             name={draft.resume_name}
             url={draft.resume_url}
@@ -1402,12 +1402,12 @@ export function ApplicationsGrid({
           flex-wrap: wrap;
           gap: 10px 12px;
           padding: 14px 16px;
-          background: #f5f7ff;
-          border-bottom: 1px solid #e0e7ff;
+          background: var(--tw-accent-soft);
+          border-bottom: 1px solid rgba(129, 140, 248, 0.2);
           border-radius: 8px 8px 0 0;
         }
         .tw-add-bar > label { display: flex; flex-direction: column; gap: 3px; }
-        .tw-add-label { font-size: 11px; font-weight: 500; color: #64748b; }
+        .tw-add-label { font-size: 11px; font-weight: 500; color: var(--tw-muted); }
         .react-resizable-handle { touch-action: none; }
       `}</style>
     </>
