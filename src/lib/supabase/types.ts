@@ -38,8 +38,16 @@ export type AppUserRow = {
    */
   allowed_templates: string[] | null;
   allowed_accents: string[] | null;
-  /** May open Trueward Finance (read-only). The super admin always may. */
+  /** The earlier per-person finance switch. No longer decides anything. */
   finance_access: boolean;
+  /**
+   * An admin's kind: internal (on the team, counted in Finance) or guest.
+   * Null for everyone else. Optional, because a database that hasn't run the
+   * schema with kinds yet doesn't have the column.
+   */
+  admin_kind?: "internal" | "guest" | null;
+  /** An internal admin the superadmin lets record money in Finance. */
+  finance_manager?: boolean;
   created_at: string;
 };
 

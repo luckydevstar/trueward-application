@@ -1912,3 +1912,216 @@ with changed as (
 )
 select 'nor can their subadmin grant it' as check, count(*) = 0 as expect_true from changed;
 reset role;
+
+\echo ''
+\echo '=== 26. admin kinds: every admin is internal or a guest, nobody else is either ==='
+-- A team of its own for these sections: admin d, users d1 and d2, a guest
+-- admin g.
+insert into auth.users (id, email) values
+  ('00000000-0000-0000-0000-0000000007d0', 'admin_d@example.com'),
+  ('00000000-0000-0000-0000-0000000007d1', 'd1@example.com'),
+  ('00000000-0000-0000-0000-0000000007d2', 'd2@example.com'),
+  ('00000000-0000-0000-0000-0000000007e0', 'guest_g@example.com');
+select 'a new account is a user with no kind' as check,
+       (select role::text = 'bidder' and admin_kind is null and not finance_manager
+          from app_user where id = '00000000-0000-0000-0000-0000000007d0') as expect_true;
+update app_user set role = 'subadmin' where id = '00000000-0000-0000-0000-0000000007d0';
+update app_user set role = 'subadmin', admin_kind = 'guest' where id = '00000000-0000-0000-0000-0000000007e0';
+update app_user set created_by_id = '00000000-0000-0000-0000-0000000007d0'
+ where id in ('00000000-0000-0000-0000-0000000007d1', '00000000-0000-0000-0000-0000000007d2');
+select 'promoted with no kind named, an admin is internal' as check,
+       (select admin_kind = 'internal' from app_user where id = '00000000-0000-0000-0000-0000000007d0') as expect_true;
+select 'named a guest, they stay one' as check,
+       (select admin_kind = 'guest' from app_user where id = '00000000-0000-0000-0000-0000000007e0') as expect_true;
+select 'every admin has a kind' as check,
+       count(*) = 0 as expect_true from app_user where role::text = 'subadmin' and admin_kind is null;
+select 'nobody else has one' as check,
+       count(*) = 0 as expect_true from app_user where role::text <> 'subadmin' and admin_kind is not null;
+update app_user set finance_manager = true where id = '00000000-0000-0000-0000-0000000007e0';
+select 'a guest is never a finance manager' as check,
+       (select not finance_manager from app_user where id = '00000000-0000-0000-0000-0000000007e0') as expect_true;
+update app_user set finance_manager = true where id = '00000000-0000-0000-0000-0000000007d0';
+select 'an internal admin can be one' as check,
+       (select finance_manager from app_user where id = '00000000-0000-0000-0000-0000000007d0') as expect_true;
+update app_user set admin_kind = 'guest' where id = '00000000-0000-0000-0000-0000000007d0';
+select 'made a guest, they stop being one' as check,
+       (select not finance_manager from app_user where id = '00000000-0000-0000-0000-0000000007d0') as expect_true;
+update app_user set admin_kind = 'internal' where id = '00000000-0000-0000-0000-0000000007d0';
+do $$
+begin
+  update app_user set admin_kind = 'partner' where id = '00000000-0000-0000-0000-0000000007d0';
+  raise exception 'FAIL: an unknown admin kind was accepted';
+exception
+  when check_violation then raise notice 'PASS: an unknown admin kind is refused';
+end
+$$;
+set role authenticated;
+set test.uid = '00000000-0000-0000-0000-0000000007d0';
+with changed as (update app_user set finance_manager = true where id = auth.uid() returning 1)
+select 'an admin cannot make themselves finance manager' as check, count(*) = 0 as expect_true from changed;
+set test.uid = '00000000-0000-0000-0000-0000000007e0';
+with changed as (update app_user set admin_kind = 'internal' where id = auth.uid() returning 1)
+select 'a guest cannot make themselves internal' as check, count(*) = 0 as expect_true from changed;
+reset role;
+
+\echo ''
+\echo '=== 27. the profile library follows its profile ==='
+set role authenticated;
+set test.uid = '00000000-0000-0000-0000-0000000007d0';
+insert into candidate_profile (id, full_name, email, profile, team_id, created_by)
+values ('00000000-0000-0000-0000-0000000007fd', 'Library Candidate', 'lib@example.com',
+        '{"fullName":"Library","contact":{"email":"lib@example.com","links":[]},"employments":[],"education":[]}'::jsonb,
+        app_team_id(), auth.uid());
+insert into profile_assignment (profile_id, user_id, team_id, assigned_by)
+values ('00000000-0000-0000-0000-0000000007fd', '00000000-0000-0000-0000-0000000007d1', app_team_id(), auth.uid());
+insert into profile_resume (profile_id, name, pdf_path, pdf_name, pdf_size, created_by)
+values ('00000000-0000-0000-0000-0000000007fd', 'Frontend',
+        '00000000-0000-0000-0000-0000000007fd/resumes/one.pdf', 'Frontend.pdf', 1000, auth.uid());
+insert into profile_resume (profile_id, name, content, created_by)
+values ('00000000-0000-0000-0000-0000000007fd', 'Full-stack', '{"summary":"Builds things"}', auth.uid());
+insert into profile_text (profile_id, label, body, created_by)
+values ('00000000-0000-0000-0000-0000000007fd', 'Bio', 'Ten years of web work.', auth.uid());
+insert into profile_document (profile_id, name, path, content_type, size_bytes, created_by)
+values ('00000000-0000-0000-0000-0000000007fd', 'Cover letter',
+        '00000000-0000-0000-0000-0000000007fd/documents/two.pdf', 'application/pdf', 2000, auth.uid());
+select 'the admin keeps a library for their profile' as check,
+       (select count(*) from profile_resume) = 2
+       and (select count(*) from profile_text) = 1
+       and (select count(*) from profile_document) = 1 as expect_true;
+do $$
+begin
+  insert into profile_resume (profile_id, name, created_by)
+  values ('00000000-0000-0000-0000-0000000007fd', 'Empty', auth.uid());
+  raise exception 'FAIL: a resume with neither a PDF nor JSON was accepted';
+exception
+  when check_violation then raise notice 'PASS: a resume needs a PDF or its JSON';
+end
+$$;
+do $$
+begin
+  insert into profile_resume (profile_id, name, pdf_path, created_by)
+  values ('00000000-0000-0000-0000-0000000007fd', 'Elsewhere',
+          '00000000-0000-0000-0000-0000000000f0/resumes/x.pdf', auth.uid());
+  raise exception 'FAIL: a resume filed in another profile''s folder was accepted';
+exception
+  when check_violation then raise notice 'PASS: a resume''s file is in its own profile''s folder';
+end
+$$;
+do $$
+begin
+  insert into profile_text (profile_id, label, body, created_by)
+  values ('00000000-0000-0000-0000-0000000007fd', ' bio ', 'Again', auth.uid());
+  raise exception 'FAIL: a second text with the same label was accepted';
+exception
+  when unique_violation then raise notice 'PASS: one text per label';
+end
+$$;
+
+-- Their user, assigned: reads it all, changes none of it.
+set test.uid = '00000000-0000-0000-0000-0000000007d1';
+select 'an assigned user reads the library' as check,
+       (select count(*) from profile_resume) = 2 and (select count(*) from profile_text) = 1 as expect_true;
+do $$
+begin
+  insert into profile_text (profile_id, label, body, created_by)
+  values ('00000000-0000-0000-0000-0000000007fd', 'Mine', 'x', auth.uid());
+  raise exception 'FAIL: a user added to a profile''s library';
+exception
+  when insufficient_privilege then raise notice 'PASS: a user cannot add to the library';
+end
+$$;
+with changed as (update profile_text set body = 'changed' returning 1)
+select 'nor change it' as check, count(*) = 0 as expect_true from changed;
+with gone as (delete from profile_resume returning 1)
+select 'nor remove from it' as check, count(*) = 0 as expect_true from gone;
+
+-- Their teammate, not assigned; another team's admin.
+set test.uid = '00000000-0000-0000-0000-0000000007d2';
+select 'an unassigned teammate sees none of it' as check,
+       (select count(*) from profile_resume) = 0 and (select count(*) from profile_document) = 0 as expect_true;
+set test.uid = '00000000-0000-0000-0000-00000000000a';
+select 'another team''s admin sees none of it' as check, count(*) = 0 as expect_true from profile_text;
+do $$
+begin
+  insert into profile_text (profile_id, label, body, created_by)
+  values ('00000000-0000-0000-0000-0000000007fd', 'Planted', 'x', auth.uid());
+  raise exception 'FAIL: another team''s admin added to the library';
+exception
+  when insufficient_privilege then raise notice 'PASS: another team''s admin cannot add to it';
+end
+$$;
+
+-- The superadmin sees and manages every profile's library.
+set test.uid = '00000000-0000-0000-0000-00000000005a';
+select 'the superadmin sees it' as check, count(*) = 2 as expect_true from profile_resume;
+insert into profile_text (profile_id, label, body, created_by)
+values ('00000000-0000-0000-0000-0000000007fd', 'Summary', 'Short and true.', auth.uid());
+with changed as (update profile_resume set name = 'Frontend (2026)' where name = 'Frontend' returning 1)
+select 'and manages it' as check, count(*) = 1 as expect_true from changed;
+reset role;
+
+select 'a Storage path names its profile' as check,
+       profile_of_path('00000000-0000-0000-0000-0000000007fd/resumes/one.pdf') = '00000000-0000-0000-0000-0000000007fd'
+       and profile_of_path('not-a-uuid/x.pdf') is null
+       and profile_of_path('') is null as expect_true;
+set role authenticated;
+set test.uid = '00000000-0000-0000-0000-0000000007d1';
+select 'the file rules: the assigned user may read, not write' as check,
+       can_see_profile(profile_of_path('00000000-0000-0000-0000-0000000007fd/resumes/one.pdf'))
+       and not can_manage_profile(profile_of_path('00000000-0000-0000-0000-0000000007fd/resumes/one.pdf')) as expect_true;
+set test.uid = '00000000-0000-0000-0000-0000000007d0';
+select 'their admin may write' as check,
+       can_manage_profile('00000000-0000-0000-0000-0000000007fd') as expect_true;
+set test.uid = '00000000-0000-0000-0000-00000000000a';
+select 'another admin may do neither' as check,
+       not can_see_profile('00000000-0000-0000-0000-0000000007fd')
+       and not can_manage_profile('00000000-0000-0000-0000-0000000007fd')
+       and not can_see_profile(null) as expect_true;
+reset role;
+
+\echo ''
+\echo '=== 28. the superadmin puts a user under another admin ==='
+set role authenticated;
+set test.uid = '00000000-0000-0000-0000-0000000007d0';
+do $$
+begin
+  perform move_user_to_team('00000000-0000-0000-0000-0000000007d1', '00000000-0000-0000-0000-00000000000a');
+  raise exception 'FAIL: an admin moved a user';
+exception
+  when insufficient_privilege then raise notice 'PASS: only the superadmin moves users';
+end
+$$;
+set test.uid = '00000000-0000-0000-0000-00000000005a';
+do $$
+begin
+  perform move_user_to_team('00000000-0000-0000-0000-0000000007d1', '00000000-0000-0000-0000-0000000007d2');
+  raise exception 'FAIL: a user was put under another user';
+exception
+  when invalid_parameter_value then raise notice 'PASS: a user goes under an admin only';
+end
+$$;
+do $$
+begin
+  perform move_user_to_team('00000000-0000-0000-0000-0000000007e0', '00000000-0000-0000-0000-0000000007d0');
+  raise exception 'FAIL: an admin was put under another admin';
+exception
+  when invalid_parameter_value then raise notice 'PASS: only users are moved';
+end
+$$;
+select move_user_to_team('00000000-0000-0000-0000-0000000007d1', '00000000-0000-0000-0000-0000000007e0');
+reset role;
+select 'the user is under the guest admin now' as check,
+       (select created_by_id = '00000000-0000-0000-0000-0000000007e0'
+          from app_user where id = '00000000-0000-0000-0000-0000000007d1') as expect_true;
+select 'and keeps no assignment from their old team' as check,
+       count(*) = 0 as expect_true from profile_assignment
+ where user_id = '00000000-0000-0000-0000-0000000007d1';
+set role authenticated;
+set test.uid = '00000000-0000-0000-0000-0000000007d1';
+select 'so the old team''s profile is out of their sight' as check,
+       (select count(*) from candidate_profile where id = '00000000-0000-0000-0000-0000000007fd') = 0
+       and (select count(*) from profile_resume) = 0 as expect_true;
+set test.uid = '00000000-0000-0000-0000-0000000007e0';
+select 'their new admin sees them' as check,
+       count(*) = 1 as expect_true from app_user where id = '00000000-0000-0000-0000-0000000007d1';
+reset role;

@@ -77,6 +77,16 @@ inline on two pages; one of them handled `resume_builder` and forgot `bidder`,
 so a bidder's resume builder listed the whole team's candidates. If you need
 this rule somewhere new, call it — do not write a third copy.
 
+**Roles on screen are Superadmin, Admin and User**; the stored values stay
+`super_admin`, `subadmin` and `bidder`, which every policy names. An admin is
+`internal` or `guest` (`app_user.admin_kind`, kept consistent by
+`normalize_admin_kind()`); only an internal admin can be a
+`finance_manager`. Admins see their users but don't create, change or remove
+them. **The profile library** (`profile_resume`, `profile_document`,
+`profile_text`, files in the private `profile-files` bucket) has no
+`team_id`: it follows its profile through `can_see_profile()` and
+`can_manage_profile()`, so the profile moves never need to know about it.
+
 Run `npm run test:rls` after touching any policy. It applies `supabase/schema/`
 to a throwaway Postgres *twice* (so a non-idempotent statement fails loudly)
 and asserts team isolation, the super admin's read-only reach, bidder scoping
@@ -84,7 +94,9 @@ to assigned profiles, archive behaviour, team transfer, function grants, and
 the `WITH CHECK` clauses that stop cross-team inserts.
 
 **`app_user` has no update policy, on purpose.** Every account change goes
-through `src/app/dashboard/users/actions.ts` with the service role. A
+through server actions with the service role — `src/app/dashboard/users/actions.ts`
+here, and trueward-admin's (admin.trueward.guru), where the superadmin
+manages admins, users, admin kinds and finance managers. A
 self-update policy once let any account rewrite its own `created_by_id` — which
 is a bidder's team. Do not add one back.
 

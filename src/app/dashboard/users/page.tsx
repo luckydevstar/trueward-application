@@ -25,7 +25,7 @@ export default async function UsersPage() {
         type="warning"
         showIcon
         title="Not available"
-        description="Only subadmins and the super admin manage accounts."
+        description="Only admins and the superadmin see accounts."
       />
     );
   }
@@ -42,7 +42,7 @@ export default async function UsersPage() {
   const [{ data }, profileTeams] = await Promise.all([
     supabase
       .from("app_user")
-      // `*`: see requireActor() on finance_access.
+      // `*`: see requireActor() on admin_kind.
       .select("*")
       .order("created_at"),
     // Only the super admin's view counts profiles per team, for the delete
@@ -83,7 +83,15 @@ export default async function UsersPage() {
       createdAt: u.created_at,
       allowedTemplates: u.allowed_templates ?? [],
       allowedAccents: u.allowed_accents ?? [],
-      financeAccess: u.role === "super_admin" || Boolean(u.finance_access),
+      // An admin's own kind; a user's is their admin's. Shown, not changed
+      // here — kinds and finance managers are set in Trueward Admin.
+      kind:
+        u.role === "subadmin"
+          ? (u.admin_kind ?? "internal")
+          : u.role === "bidder" && u.created_by_id
+            ? (users.find((a) => a.id === u.created_by_id)?.admin_kind ?? null)
+            : null,
+      financeManager: u.role === "subadmin" && Boolean(u.finance_manager),
       isSelf: u.id === actor.id,
       canModify: canModifyUser(actor, target),
       canEdit: canEditUser(actor, target),
@@ -111,8 +119,6 @@ export default async function UsersPage() {
       rows={rows}
       creatableRoles={creatableRoles(actor.role)}
       showTeams={everyTeam}
-      // Who may open Trueward Finance is the super admin's call alone.
-      canGrantFinance={actor.role === "super_admin"}
       subadmins={users
         .filter((u) => u.role === "subadmin")
         .map((u) => ({ id: u.id, label: u.name ?? u.email }))}

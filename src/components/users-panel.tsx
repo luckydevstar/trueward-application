@@ -12,7 +12,6 @@ import {
   Popconfirm,
   Select,
   Space,
-  Switch,
   Table,
   Tag,
   Tooltip,
@@ -21,7 +20,7 @@ import {
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { createUser, deleteUser, setFinanceAccess, updateUser } from "@/app/dashboard/users/actions";
+import { createUser, deleteUser, updateUser } from "@/app/dashboard/users/actions";
 import { PageHeader } from "@/components/page-header";
 import { ROLE_META, type UserRole } from "@/lib/roles";
 import { formatDate } from "@/lib/status";
@@ -34,8 +33,10 @@ type Row = {
   createdAt: string;
   allowedTemplates: string[];
   allowedAccents: string[];
-  /** May open Trueward Finance — always true for the super admin. */
-  financeAccess: boolean;
+  /** Internal or guest: an admin's own, a user's admin's. Null when there's none to show. */
+  kind: "internal" | "guest" | null;
+  /** An internal admin who records money in Trueward Finance. */
+  financeManager: boolean;
   isSelf: boolean;
   canModify: boolean;
   canEdit: boolean;
@@ -51,8 +52,6 @@ type Props = {
   serviceRoleConfigured: boolean;
   /** The super admin's view: which team each account belongs to. */
   showTeams: boolean;
-  /** The super admin's view: a Finance switch per account. */
-  canGrantFinance: boolean;
   /** Every subadmin, as the candidates to inherit a team being removed. */
   subadmins: Array<{ id: string; label: string }>;
   /** The full style vocabulary, for the per-account allowance pickers. */
@@ -85,24 +84,10 @@ export function UsersPanel({
   subadmins,
   allTemplates,
   allAccents,
-  canGrantFinance,
 }: Props) {
   const router = useRouter();
   const { message } = App.useApp();
   const [form] = Form.useForm<FormValues>();
-  const [financeBusy, setFinanceBusy] = useState<string | null>(null);
-
-  const toggleFinance = async (row: Row, allowed: boolean) => {
-    setFinanceBusy(row.id);
-    const result = await setFinanceAccess(row.id, allowed);
-    setFinanceBusy(null);
-    if (!result.ok) {
-      message.error(result.error);
-      return;
-    }
-    message.success(`${row.name ?? row.email} ${allowed ? "can now view" : "no longer sees"} finance.`);
-    router.refresh();
-  };
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<Row | null>(null);
@@ -187,7 +172,7 @@ export function UsersPanel({
     <>
       <PageHeader
         title="Users"
-        description="Accounts are only created here. A new person also needs their browser approved in Trueward Auth before any site lets them in."
+        description="Admins and users, and which admin each user is under, are managed in Trueward Admin. A new person also needs their browser approved in Trueward Auth before any site lets them in."
         extra={
           <Button
             type="primary"
@@ -244,7 +229,7 @@ export function UsersPanel({
                     render: (_: unknown, row: Row) =>
                       row.teamSize ? (
                         <Typography.Text type="secondary">
-                          {row.teamSize.users} bidder{row.teamSize.users === 1 ? "" : "s"} ·{" "}
+                          {row.teamSize.users} user{row.teamSize.users === 1 ? "" : "s"} ·{" "}
                           {row.teamSize.profiles} profile
                           {row.teamSize.profiles === 1 ? "" : "s"}
                         </Typography.Text>
@@ -254,31 +239,29 @@ export function UsersPanel({
                   },
                 ]
               : []),
-            ...(canGrantFinance
-              ? [
-                  {
-                    title: (
-                      <Tooltip title="May open Trueward Finance, read-only. Off until you turn it on.">
-                        <span>Finance</span>
-                      </Tooltip>
-                    ),
-                    key: "finance",
-                    width: 100,
-                    render: (_: unknown, row: Row) => (
-                      <Tooltip title={row.role === "super_admin" ? "The super admin always has access" : undefined}>
-                        <Switch
-                          size="small"
-                          checked={row.financeAccess}
-                          disabled={row.role === "super_admin"}
-                          loading={financeBusy === row.id}
-                          aria-label={`Finance access for ${row.name ?? row.email}`}
-                          onChange={(next) => toggleFinance(row, next)}
-                        />
-                      </Tooltip>
-                    ),
-                  },
-                ]
-              : []),
+            {
+              title: (
+                <Tooltip title="Internal: on the team, counted in Trueward Finance. Guest: neither. Set in Trueward Admin.">
+                  <span>Kind</span>
+                </Tooltip>
+              ),
+              key: "kind",
+              render: (_: unknown, row: Row) =>
+                row.kind ? (
+                  <Space size={4} wrap>
+                    <Tag bordered={false} color={row.kind === "guest" ? "orange" : "geekblue"}>
+                      {row.kind === "guest" ? "Guest" : "Internal"}
+                    </Tag>
+                    {row.financeManager && (
+                      <Tag bordered={false} color="purple">
+                        Finance manager
+                      </Tag>
+                    )}
+                  </Space>
+                ) : (
+                  <Typography.Text type="secondary">—</Typography.Text>
+                ),
+            },
             {
               title: "Added",
               dataIndex: "createdAt",
@@ -524,7 +507,7 @@ export function UsersPanel({
             <Typography.Paragraph>
               Their team has{" "}
               <strong>
-                {removing?.teamSize?.users} bidder
+                {removing?.teamSize?.users} user
                 {removing?.teamSize?.users === 1 ? "" : "s"}
               </strong>{" "}
               and{" "}
@@ -532,9 +515,9 @@ export function UsersPanel({
                 {removing?.teamSize?.profiles} profile
                 {removing?.teamSize?.profiles === 1 ? "" : "s"}
               </strong>
-              . Choose who takes it over. Everything moves to them — bidders,
+              . Choose who takes it over. Everything moves to them — users,
               profiles, resumes, applications, the blocklist, and the
-              calendar events this subadmin created — and then the account is
+              calendar events this admin created — and then the account is
               removed.
             </Typography.Paragraph>
             {inheritors.length === 0 && (
@@ -542,7 +525,7 @@ export function UsersPanel({
                 type="warning"
                 showIcon
                 style={{ marginBottom: 16 }}
-                title="There is no other subadmin to take this team. Add one first."
+                title="There is no other admin to take this team. Add one first."
               />
             )}
           </>
@@ -550,12 +533,12 @@ export function UsersPanel({
           <Typography.Paragraph>
             Their team is empty, so nothing else is affected. You can still pick
             someone to take over the calendar events they created; otherwise
-            only the super admin will be able to change those.
+            only the superadmin will be able to change those.
           </Typography.Paragraph>
         )}
         <Select
           style={{ width: "100%" }}
-          placeholder="Subadmin to take over"
+          placeholder="Admin to take over"
           allowClear
           value={inheritor}
           onChange={setInheritor}

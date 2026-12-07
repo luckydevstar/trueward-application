@@ -85,7 +85,7 @@ export function LoginForm() {
         </Button>
       </Form>
       <Typography.Paragraph type="secondary" style={{ marginTop: 16, marginBottom: 0 }}>
-        Accounts are created by your team&apos;s subadmin. Forgotten your password? Ask them to set a new one
+        Accounts are created by the superadmin. Forgotten your password? Ask them to set a new one
         — then change it under Account.
       </Typography.Paragraph>
     </>
@@ -96,7 +96,7 @@ export function LoginForm() {
 function signInProblem(error: unknown): string {
   const raw = error instanceof Error ? error.message : "";
   if (/invalid login credentials/i.test(raw)) return "That email and password don't match an account.";
-  if (/email not confirmed/i.test(raw)) return "This account hasn't been confirmed yet — ask your subadmin.";
+  if (/email not confirmed/i.test(raw)) return "This account hasn't been confirmed yet — ask the superadmin.";
   if (/rate limit|too many/i.test(raw)) return "Too many tries. Wait a minute, then try again.";
   if (/fetch|network/i.test(raw)) return "Couldn't reach the server. Check your connection and try again.";
   return raw || "Couldn't sign you in.";

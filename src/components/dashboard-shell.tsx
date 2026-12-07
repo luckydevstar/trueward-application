@@ -5,6 +5,7 @@ import {
   BarChartOutlined,
   BlockOutlined,
   CalendarOutlined,
+  ControlOutlined,
   ExportOutlined,
   ExperimentOutlined,
   FileTextOutlined,
@@ -107,6 +108,21 @@ export function DashboardShell({ name, email, role, financeAccess = false, child
             icon: <BarChartOutlined />,
             label: <Link href="/dashboard/usage">Usage</Link>,
             title: "Usage",
+          },
+        ]
+      : []),
+    // Trueward Admin: accounts, profiles and their libraries, reports.
+    ...(canManageUsers(role)
+      ? [
+          {
+            key: "admin",
+            icon: <ControlOutlined />,
+            label: (
+              <a href="https://admin.trueward.guru" target="_blank" rel="noreferrer">
+                Admin <ExportOutlined style={{ fontSize: 11, opacity: 0.6 }} />
+              </a>
+            ),
+            title: "",
           },
         ]
       : []),

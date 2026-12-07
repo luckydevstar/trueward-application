@@ -682,6 +682,181 @@ end
 $$;
 
 -- ===========================================================================
+-- Admins, users and the profile library
+--
+-- Trueward Admin (admin.trueward.guru) is where the superadmin runs accounts
+-- and profiles, and where admins look after the profiles in their team.
+-- ===========================================================================
+
+/**
+ * Keeps an account's admin kind true to its role: an admin with none is
+ * internal, anyone else has none, and only an internal admin can be a finance
+ * manager. Accounts are made as users and then promoted (createUser), so
+ * this is what gives a new admin their kind when nobody named one.
+ */
+create or replace function public.normalize_admin_kind()
+returns trigger
+language plpgsql
+as $$
+begin
+  if new.role::text = 'subadmin' then
+    new.admin_kind := coalesce(new.admin_kind, 'internal');
+  else
+    new.admin_kind := null;
+  end if;
+  if new.admin_kind is distinct from 'internal' then
+    new.finance_manager := false;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists app_user_admin_kind on app_user;
+create trigger app_user_admin_kind
+  before insert or update of role, admin_kind, finance_manager on app_user
+  for each row execute function public.normalize_admin_kind();
+
+/**
+ * Whether the caller may see a profile — and so its resumes, documents and
+ * texts: the profile's own select policy, as a function the library's
+ * policies (and Storage's) can share.
+ */
+create or replace function public.can_see_profile(target uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select coalesce(
+    exists (select 1 from candidate_profile p where p.id = target and in_team(p.team_id))
+    and can_use_profile(target),
+    false
+  )
+$$;
+
+/**
+ * Whether the caller may change a profile's library: the superadmin, any
+ * profile; an admin, the profiles in their team. Users read it, never write
+ * it.
+ */
+create or replace function public.can_manage_profile(target uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select coalesce(
+    (is_super_admin() and exists (select 1 from candidate_profile where id = target))
+    or (
+      is_subadmin()
+      and exists (select 1 from candidate_profile p where p.id = target and p.team_id = app_team_id())
+    ),
+    false
+  )
+$$;
+
+/**
+ * The profile a Storage path belongs to: its first folder, when that is a
+ * uuid. Null for anything else, so a malformed name is refused rather than
+ * failing the cast.
+ */
+create or replace function public.profile_of_path(object_name text)
+returns uuid
+language sql
+immutable
+as $$
+  select case
+    when split_part(object_name, '/', 1) ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+    then split_part(object_name, '/', 1)::uuid
+  end
+$$;
+
+/**
+ * Puts a user under another admin — the superadmin's call alone.
+ *
+ * A user's team is their admin (created_by_id). What they already recorded
+ * stays where it was filed: applications and resumes belong to the profile's
+ * team, and moving them would separate them from the profile. What goes is
+ * their assignments to the old team's profiles, which they could no longer
+ * see; their new admin assigns them from their own.
+ *
+ * SECURITY DEFINER: app_user has no update policy, and the assignments being
+ * removed are in a team the superadmin reads but doesn't write.
+ */
+create or replace function public.move_user_to_team(target_user uuid, target_team uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_user_role text;
+  v_old_team  uuid;
+  v_team_role text;
+begin
+  if not is_super_admin() then
+    raise exception using
+      errcode = 'insufficient_privilege',
+      message = 'Only the superadmin moves users between admins.';
+  end if;
+
+  select role::text, created_by_id into v_user_role, v_old_team
+    from app_user where id = target_user;
+  if v_user_role is null then
+    raise exception using errcode = 'no_data_found', message = 'No such account.';
+  end if;
+  if v_user_role <> 'bidder' then
+    raise exception using
+      errcode = 'invalid_parameter_value',
+      message = 'Only a user is put under an admin.';
+  end if;
+
+  select role::text into v_team_role from app_user where id = target_team;
+  if v_team_role is distinct from 'subadmin' then
+    raise exception using
+      errcode = 'invalid_parameter_value',
+      message = 'A user goes under an admin; that account isn''t one.';
+  end if;
+
+  if v_old_team is not distinct from target_team then
+    return;
+  end if;
+
+  delete from profile_assignment where user_id = target_user;
+  update app_user set created_by_id = target_team where id = target_user;
+end;
+$$;
+
+drop trigger if exists profile_resume_touch on profile_resume;
+create trigger profile_resume_touch before update on profile_resume
+  for each row execute function public.touch_updated_at();
+
+drop trigger if exists profile_text_touch on profile_text;
+create trigger profile_text_touch before update on profile_text
+  for each row execute function public.touch_updated_at();
+
+do $$
+declare
+  fn text;
+begin
+  foreach fn in array array[
+    'public.can_see_profile(uuid)',
+    'public.can_manage_profile(uuid)',
+    'public.profile_of_path(text)',
+    'public.move_user_to_team(uuid, uuid)'
+  ] loop
+    execute format('revoke all on function %s from public', fn);
+    if exists (select 1 from pg_roles where rolname = 'anon') then
+      execute format('revoke all on function %s from anon', fn);
+    end if;
+    execute format('grant execute on function %s to authenticated', fn);
+  end loop;
+end
+$$;
+
+-- ===========================================================================
 -- The resume queue
 --
 -- A batch of generations runs six at a time per person. The first six start

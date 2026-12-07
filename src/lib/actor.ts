@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { cache } from "react";
 
-import type { Actor } from "@/lib/roles";
+import { opensFinance, type Actor } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/server";
 
 /**
@@ -26,7 +26,7 @@ export type CurrentActor = Actor & {
   /** Null means "use the role default" — see src/lib/style-access.ts. */
   allowedTemplates: string[] | null;
   allowedAccents: string[] | null;
-  /** May open Trueward Finance: granted, or the super admin. */
+  /** May open Trueward Finance: the superadmin, and every internal admin. */
   financeAccess: boolean;
 };
 
@@ -41,9 +41,9 @@ export const requireActor = cache(async (): Promise<CurrentActor> => {
   const userId = auth?.claims?.sub;
   if (!userId) redirect("/login");
 
-  // `*` rather than a column list: finance_access arrives with a schema
-  // update, and naming a column the database doesn't have yet would fail this
-  // read — which signs everyone out — until the SQL is run.
+  // `*` rather than a column list: admin_kind arrives with a schema update,
+  // and naming a column the database doesn't have yet would fail this read —
+  // which signs everyone out — until the SQL is run.
   const { data } = await supabase
     .from("app_user")
     .select("*")
@@ -64,6 +64,6 @@ export const requireActor = cache(async (): Promise<CurrentActor> => {
     createdById: data.created_by_id,
     allowedTemplates: data.allowed_templates,
     allowedAccents: data.allowed_accents,
-    financeAccess: data.role === "super_admin" || data.finance_access === true,
+    financeAccess: opensFinance(data),
   };
 });

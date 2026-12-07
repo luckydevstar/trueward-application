@@ -215,6 +215,76 @@ create index if not exists profile_attachment_profile_idx
   on profile_attachment (profile_id);
 
 -- --------------------------------------------------------------------------
+-- The profile library — fixed resumes, documents and texts
+--
+-- What Trueward Admin keeps for each profile, and what the main application
+-- chooses from: finished resumes rather than tailored ones.
+--
+--   profile_resume    a named resume: a PDF, its JSON version, or both. Several
+--                     per profile ("Frontend", "Full-stack").
+--   profile_document  any other file: a cover letter, an ID scan.
+--   profile_text      a named piece of text: a bio, a summary, answers to keep.
+--
+-- Files are in the private Storage bucket `profile-files`, under the
+-- profile's id (see part 4). No team_id of their own: each follows its
+-- profile, through can_see_profile() and can_manage_profile() in part 2, so
+-- handing a profile to another admin takes its library along with nothing to
+-- move.
+-- --------------------------------------------------------------------------
+
+create table if not exists profile_resume (
+  id          uuid primary key default gen_random_uuid(),
+  profile_id  uuid not null references candidate_profile (id) on delete cascade,
+  name        text not null check (char_length(btrim(name)) between 1 and 120),
+  -- The PDF, in Storage: "<profile id>/resumes/<file id>.pdf".
+  pdf_path    text unique,
+  pdf_name    text,
+  pdf_size    integer check (pdf_size is null or (pdf_size > 0 and pdf_size <= 10485760)),
+  -- The same resume as data, for reading and matching.
+  content     jsonb,
+  position    integer not null default 0,
+  created_by  uuid references app_user (id) on delete set null,
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now(),
+  constraint profile_resume_has_a_version check (pdf_path is not null or content is not null),
+  constraint profile_resume_in_its_folder
+    check (pdf_path is null or starts_with(pdf_path, profile_id::text || '/'))
+);
+
+create unique index if not exists profile_resume_name_key
+  on profile_resume (profile_id, lower(btrim(name)));
+
+create table if not exists profile_document (
+  id           uuid primary key default gen_random_uuid(),
+  profile_id   uuid not null references candidate_profile (id) on delete cascade,
+  name         text not null check (char_length(btrim(name)) between 1 and 120),
+  -- "<profile id>/documents/<file id>.<ext>"
+  path         text not null unique,
+  file_name    text,
+  content_type text not null,
+  size_bytes   integer not null check (size_bytes > 0 and size_bytes <= 26214400),
+  created_by   uuid references app_user (id) on delete set null,
+  created_at   timestamptz not null default now(),
+  constraint profile_document_in_its_folder check (starts_with(path, profile_id::text || '/'))
+);
+
+create index if not exists profile_document_profile_idx on profile_document (profile_id, created_at);
+
+create table if not exists profile_text (
+  id          uuid primary key default gen_random_uuid(),
+  profile_id  uuid not null references candidate_profile (id) on delete cascade,
+  label       text not null check (char_length(btrim(label)) between 1 and 80),
+  body        text not null check (char_length(body) <= 20000),
+  position    integer not null default 0,
+  created_by  uuid references app_user (id) on delete set null,
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now()
+);
+
+create unique index if not exists profile_text_label_key
+  on profile_text (profile_id, lower(btrim(label)));
+
+-- --------------------------------------------------------------------------
 -- Resume documents
 --
 -- The regenerated half: positioning for one job. `content` is JSONB validated
@@ -805,6 +875,46 @@ create index if not exists application_job_idx on application (job_id);
 -- --------------------------------------------------------------------------
 
 alter table app_user add column if not exists finance_access boolean not null default false;
+
+-- --------------------------------------------------------------------------
+-- Admin kinds and the finance manager
+--
+-- The roles read as Superadmin, Admin and User on screen; the stored values
+-- stay super_admin, subadmin and bidder, which every policy names.
+--
+--   admin_kind       an admin is `internal` — on the team, accounted in
+--                    Trueward Finance — or a `guest`, who is neither. Only an
+--                    admin has one: null for everyone else, and a subadmin
+--                    with none is made internal by a trigger (part 2). Every
+--                    subadmin there was before this is internal.
+--   finance_manager  an internal admin the superadmin lets record money in
+--                    Finance, alongside the superadmin. Never a guest's, never
+--                    anyone else's.
+--
+-- A user's kind is their admin's: a guest admin's users are guests.
+--
+-- Changed only through server actions with the service role, like the rest
+-- of the row. Trueward Finance's schema adds the same columns, so the two can
+-- be applied in either order.
+-- --------------------------------------------------------------------------
+
+alter table app_user
+  add column if not exists admin_kind      text,
+  add column if not exists finance_manager boolean not null default false;
+
+update app_user set admin_kind = 'internal'
+ where role::text = 'subadmin' and admin_kind is null;
+update app_user set admin_kind = null
+ where role::text <> 'subadmin' and admin_kind is not null;
+update app_user set finance_manager = false
+ where finance_manager and admin_kind is distinct from 'internal';
+
+alter table app_user drop constraint if exists app_user_admin_kind_check;
+alter table app_user add constraint app_user_admin_kind_check
+  check (admin_kind in ('internal', 'guest'));
+alter table app_user drop constraint if exists app_user_finance_manager_internal;
+alter table app_user add constraint app_user_finance_manager_internal
+  check (not finance_manager or admin_kind = 'internal');
 
 -- The queue runner: where pg_cron calls each minute, and the secret it proves
 -- itself with. Only the super admin may change the endpoint (a policy in part

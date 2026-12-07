@@ -8,15 +8,22 @@
  */
 
 /**
- * Three roles, one per layer:
+ * Three roles, one per layer — shown as Superadmin, Admin and User; stored as
+ * super_admin, subadmin and bidder, which is what every policy names:
  *
- *   super_admin  runs the platform: adds and manages subadmins, reviews every
- *                team's work, changes none of it — except profiles they
- *                assign to themselves, which they work like a bidder
- *   subadmin     runs one team: its profiles, its bidders, and who works which
- *                candidate
- *   bidder       works the profiles their subadmin assigns them — records
+ *   super_admin  runs the platform: every account (admins and users, and
+ *                which admin each user is under), reviews every team's
+ *                work, changes none of it — except profiles they assign to
+ *                themselves, which they work like a user
+ *   subadmin     runs one team: its profiles, and which of their users works
+ *                which candidate. Sees their users and their activity; adds,
+ *                changes and removes none of them.
+ *   bidder       works the profiles their admin assigns them — records
  *                applications and builds resumes, reads the profile itself
+ *
+ * An admin is also internal (on the team, counted in Trueward Finance) or a
+ * guest (`app_user.admin_kind`); a user is whatever their admin is. Both, and
+ * who manages finance, are set in Trueward Admin.
  *
  * `resume_builder` existed once. The database still knows the enum value
  * (Postgres cannot drop one) but a constraint refuses it, and every account
@@ -31,19 +38,19 @@ export const ROLE_META: Record<
   { label: string; description: string; color: string }
 > = {
   super_admin: {
-    label: "Super admin",
+    label: "Superadmin",
     description:
-      "Runs the platform. Adds and manages subadmins, reviews every team's work, and can work any profile they assign to themselves.",
+      "Runs the platform. Manages every admin and user, reviews every team's work, and can work any profile they assign to themselves.",
     color: "purple",
   },
   subadmin: {
-    label: "Subadmin",
+    label: "Admin",
     description:
-      "Runs one team: their candidates, the bidders they add, and who works which profile.",
+      "Runs one team: their candidates, and which of their users works which profile.",
     color: "blue",
   },
   bidder: {
-    label: "Bidder",
+    label: "User",
     description:
       "Tracks applications and builds resumes for the profiles assigned to them.",
     color: "default",
@@ -69,6 +76,24 @@ export function managesTeam(role: UserRole): boolean {
   return role === "subadmin";
 }
 
+/**
+ * Whether an account opens Trueward Finance: the superadmin, and every
+ * internal admin. Mirrors finance_can_view() in trueward-finance.
+ *
+ * Takes the row as read with `*`: on a database that hasn't run the schema
+ * with admin kinds, there is no `admin_kind`, and the old rule — the
+ * superadmin and whoever has `finance_access` — is still the database's.
+ */
+export function opensFinance(row: {
+  role: UserRole;
+  finance_access?: boolean | null;
+  admin_kind?: string | null;
+}): boolean {
+  if (row.role === "super_admin") return true;
+  if (!("admin_kind" in row)) return row.finance_access === true;
+  return row.role === "subadmin" && (row.admin_kind ?? "internal") === "internal";
+}
+
 export type Actor = {
   id: string;
   role: UserRole;
@@ -81,15 +106,14 @@ export function canManageUsers(role: UserRole): boolean {
 }
 
 /**
- * Which role an actor may hand out — one each.
+ * Which role an actor may hand out here.
  *
- * A super admin adds subadmins; that is the act of adding a team. A subadmin
- * adds bidders to their own. Nobody mints a peer: a subadmin who could create
- * another subadmin could create a second team and run both.
+ * The superadmin adds admins; that is the act of adding a team. Users are
+ * added in Trueward Admin, where the admin they go under is chosen with them.
+ * Admins add nobody: accounts are the superadmin's to manage.
  */
 export function creatableRoles(role: UserRole): UserRole[] {
   if (role === "super_admin") return ["subadmin"];
-  if (role === "subadmin") return ["bidder"];
   return [];
 }
 
@@ -98,10 +122,8 @@ type Target = { id: string; role: UserRole; createdById: string | null };
 /**
  * Whether an actor may delete a target, reset their password or edit them.
  *
- * Exactly the accounts one layer down that are yours to look after: a super
- * admin manages subadmins (all of them — there is one platform), a subadmin
- * manages the bidders they created. A super admin does not reach past a
- * subadmin into their team; the team's people are the subadmin's to run.
+ * The superadmin's alone, over every admin and user. An admin sees their
+ * users but doesn't change or remove them.
  *
  * Never yourself: deleting your own account signs you out mid-session, and
  * the last super admin removing themselves would leave nobody able to appoint
@@ -109,10 +131,7 @@ type Target = { id: string; role: UserRole; createdById: string | null };
  */
 export function canModifyUser(actor: Actor, target: Target): boolean {
   if (actor.id === target.id) return false;
-  if (actor.role === "super_admin") return target.role === "subadmin";
-  if (actor.role === "subadmin") {
-    return target.role === "bidder" && target.createdById === actor.id;
-  }
+  if (actor.role === "super_admin") return target.role !== "super_admin";
   return false;
 }
 

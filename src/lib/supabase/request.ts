@@ -3,6 +3,7 @@ import "server-only";
 import { createServerClient } from "@supabase/ssr";
 
 import type { CurrentActor } from "@/lib/actor";
+import { opensFinance } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/server";
 
 import type { Database } from "./types";
@@ -54,7 +55,7 @@ export async function requestActor(
 
   const { data } = await db
     .from("app_user")
-    .select("*") // `*`: see requireActor() on finance_access
+    .select("*") // `*`: see requireActor() on admin_kind
     .eq("id", userId)
     .maybeSingle();
   if (!data) return null;
@@ -70,7 +71,7 @@ export async function requestActor(
       createdById: data.created_by_id,
       allowedTemplates: data.allowed_templates,
       allowedAccents: data.allowed_accents,
-      financeAccess: data.role === "super_admin" || data.finance_access === true,
+      financeAccess: opensFinance(data),
     },
   };
 }

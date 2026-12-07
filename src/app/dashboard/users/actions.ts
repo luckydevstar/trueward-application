@@ -16,8 +16,9 @@ import { verifyPassword } from "@/lib/supabase/verify-password";
 export type ActionResult = { ok: true } | { ok: false; error: string };
 
 /**
- * Creates an account one layer down: a subadmin, if a super admin is asking;
- * a bidder on their own team, if a subadmin is.
+ * Creates an admin, when the superadmin asks. Users are added in Trueward
+ * Admin, where the admin they go under is chosen with them; admins add
+ * nobody.
  *
  * Runs with the service-role key, so RLS is not in the loop — every check here
  * is the only check. The actor is re-read from the session rather than taken
@@ -220,28 +221,6 @@ export async function updateUser(input: {
  * is an Auth API call. If it fails after the transfer, the old subadmin is
  * left with an empty team — harmless, and the same button finishes the job.
  */
-/**
- * Turns someone's access to Trueward Finance on or off. The super admin's
- * call alone — finance shows every member's money — and never their own:
- * they always have it.
- */
-export async function setFinanceAccess(userId: string, allowed: boolean): Promise<ActionResult> {
-  const actor = await requireActor();
-  if (actor.role !== "super_admin") return { ok: false, error: "Only the super admin decides who sees finance." };
-  if (userId === actor.id) return { ok: false, error: "The super admin always has finance access." };
-
-  const admin = createAdminClient();
-  const { data, error } = await admin
-    .from("app_user")
-    .update({ finance_access: allowed })
-    .eq("id", userId)
-    .select("id");
-  if (error) return { ok: false, error: error.message };
-  if (!data?.length) return { ok: false, error: "User not found." };
-  revalidatePath("/dashboard/users");
-  return { ok: true };
-}
-
 export async function deleteUser(
   targetId: string,
   inheritorId?: string,

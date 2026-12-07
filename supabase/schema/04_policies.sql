@@ -447,6 +447,117 @@ create policy resume_queue_setting_super on resume_queue_setting
 
 revoke all on resume_queue_secret from anon, authenticated;
 
+-- --- the profile library ----------------------------------------------------
+-- Follows its profile: read by whoever may see the profile (its users
+-- included — they choose from these), written by whoever may manage it — the
+-- superadmin, or the team's admin. Stamped with the writer's id.
+
+alter table profile_resume   enable row level security;
+alter table profile_document enable row level security;
+alter table profile_text     enable row level security;
+
+drop policy if exists profile_resume_select on profile_resume;
+create policy profile_resume_select on profile_resume
+  for select using (can_see_profile(profile_id));
+drop policy if exists profile_resume_insert on profile_resume;
+create policy profile_resume_insert on profile_resume
+  for insert with check (can_manage_profile(profile_id) and created_by = auth.uid());
+drop policy if exists profile_resume_update on profile_resume;
+create policy profile_resume_update on profile_resume
+  for update using (can_manage_profile(profile_id)) with check (can_manage_profile(profile_id));
+drop policy if exists profile_resume_delete on profile_resume;
+create policy profile_resume_delete on profile_resume
+  for delete using (can_manage_profile(profile_id));
+
+drop policy if exists profile_document_select on profile_document;
+create policy profile_document_select on profile_document
+  for select using (can_see_profile(profile_id));
+drop policy if exists profile_document_insert on profile_document;
+create policy profile_document_insert on profile_document
+  for insert with check (can_manage_profile(profile_id) and created_by = auth.uid());
+drop policy if exists profile_document_update on profile_document;
+create policy profile_document_update on profile_document
+  for update using (can_manage_profile(profile_id)) with check (can_manage_profile(profile_id));
+drop policy if exists profile_document_delete on profile_document;
+create policy profile_document_delete on profile_document
+  for delete using (can_manage_profile(profile_id));
+
+drop policy if exists profile_text_select on profile_text;
+create policy profile_text_select on profile_text
+  for select using (can_see_profile(profile_id));
+drop policy if exists profile_text_insert on profile_text;
+create policy profile_text_insert on profile_text
+  for insert with check (can_manage_profile(profile_id) and created_by = auth.uid());
+drop policy if exists profile_text_update on profile_text;
+create policy profile_text_update on profile_text
+  for update using (can_manage_profile(profile_id)) with check (can_manage_profile(profile_id));
+drop policy if exists profile_text_delete on profile_text;
+create policy profile_text_delete on profile_text
+  for delete using (can_manage_profile(profile_id));
+
+-- Granted by name: a project can turn off exposing new tables by default.
+do $$
+begin
+  if exists (select 1 from pg_roles where rolname = 'authenticated') then
+    grant select, insert, update, delete on profile_resume, profile_document, profile_text to authenticated;
+  end if;
+  if exists (select 1 from pg_roles where rolname = 'anon') then
+    revoke all on profile_resume, profile_document, profile_text from anon;
+  end if;
+end
+$$;
+
+-- The files: a private bucket, `profile-files`, one folder per profile. Its
+-- policies on storage.objects are the tables' rules, keyed by the folder.
+-- Nothing in it has a public address; the apps hand out short-lived signed
+-- links, made under these policies. Skipped where there is no Storage (the
+-- test cluster).
+do $$
+begin
+  if to_regclass('storage.buckets') is null or to_regclass('storage.objects') is null then
+    raise notice 'No Supabase Storage here: the profile-files bucket is skipped.';
+    return;
+  end if;
+
+  insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+  values ('profile-files', 'profile-files', false, 26214400, array[
+    'application/pdf',
+    'application/msword',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    'application/json',
+    'text/plain',
+    'image/png',
+    'image/jpeg',
+    'image/webp'
+  ])
+  on conflict (id) do update
+    set public             = false,
+        file_size_limit    = excluded.file_size_limit,
+        allowed_mime_types = excluded.allowed_mime_types;
+
+  drop policy if exists profile_files_read on storage.objects;
+  create policy profile_files_read on storage.objects
+    for select to authenticated
+    using (bucket_id = 'profile-files' and public.can_see_profile(public.profile_of_path(name)));
+
+  drop policy if exists profile_files_insert on storage.objects;
+  create policy profile_files_insert on storage.objects
+    for insert to authenticated
+    with check (bucket_id = 'profile-files' and public.can_manage_profile(public.profile_of_path(name)));
+
+  drop policy if exists profile_files_update on storage.objects;
+  create policy profile_files_update on storage.objects
+    for update to authenticated
+    using (bucket_id = 'profile-files' and public.can_manage_profile(public.profile_of_path(name)))
+    with check (bucket_id = 'profile-files' and public.can_manage_profile(public.profile_of_path(name)));
+
+  drop policy if exists profile_files_delete on storage.objects;
+  create policy profile_files_delete on storage.objects
+    for delete to authenticated
+    using (bucket_id = 'profile-files' and public.can_manage_profile(public.profile_of_path(name)));
+end
+$$;
+
 -- ===========================================================================
 -- Retired with the resume_builder role. Dropped here rather than in part 2
 -- because the policies above were its last users, and Postgres refuses to drop
