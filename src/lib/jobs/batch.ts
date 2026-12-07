@@ -57,7 +57,7 @@ export async function startBatch(
   if (!profile) return { ok: false, error: "Profile not found." };
   if (!(await worksProfile(db, actor, profile.id))) return { ok: false, error: NOT_ASSIGNED };
   if (!profileSchema.safeParse(profile.profile).success) {
-    return { ok: false, error: "This profile doesn't satisfy the schema; fix it on the Profiles page first." };
+    return { ok: false, error: "This profile doesn't satisfy the schema; fix it in Trueward Admin's Profiles first." };
   }
 
   // Your own jobs only: the policies would refuse a generation for anyone else's.

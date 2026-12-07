@@ -9,7 +9,6 @@ import {
   ExportOutlined,
   ExperimentOutlined,
   FileTextOutlined,
-  IdcardOutlined,
   LogoutOutlined,
   MenuOutlined,
   ProfileOutlined,
@@ -74,13 +73,6 @@ export function DashboardShell({ name, email, role, financeAccess = false, child
       title: "Interviews",
     },
     {
-      key: "/dashboard/profiles",
-      group: "Applying",
-      icon: <IdcardOutlined />,
-      label: <Link href="/dashboard/profiles">Profiles</Link>,
-      title: "Profiles",
-    },
-    {
       key: "/dashboard/resumes",
       group: "Applying",
       icon: <FileTextOutlined />,
@@ -120,7 +112,8 @@ export function DashboardShell({ name, email, role, financeAccess = false, child
           },
         ]
       : []),
-    // Trueward Admin: accounts, profiles and their libraries, reports.
+    // Trueward Admin: accounts, profiles (added and edited there, not here)
+    // and their libraries, reports.
     ...(canManageUsers(role)
       ? [
           {
@@ -167,10 +160,10 @@ export function DashboardShell({ name, email, role, financeAccess = false, child
   ];
 
   /**
-   * Longest matching prefix, not an exact match: /dashboard/profiles/<id>
-   * must keep "Profiles" lit rather than clearing the whole menu. Sorting by
-   * length first means a future /dashboard/profiles/archive item would win
-   * over its parent instead of both matching.
+   * Longest matching prefix, not an exact match: /dashboard/jobs/<id> must
+   * keep "Jobs" lit rather than clearing the whole menu. Sorting by length
+   * first means a nested item would win over its parent instead of both
+   * matching.
    */
   const selected = items
     .map((item) => String(item.key))

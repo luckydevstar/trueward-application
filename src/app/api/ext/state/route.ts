@@ -21,7 +21,8 @@ const JOB_LIMIT = 300;
  * where its resume and application stand for that profile.
  *
  * Profiles are the ones the person may *work* — a bidder's assigned ones, a
- * subadmin's team, a super admin's own assignments. Never the SSN.
+ * subadmin's team, a super admin's own assignments — the active ones. Never
+ * the SSN.
  */
 export async function GET(request: Request) {
   const ctx = await requestActor(request);
@@ -30,7 +31,8 @@ export async function GET(request: Request) {
   const wanted = new URL(request.url).searchParams.get("profileId");
 
   const [{ data: allProfiles }, { data: jobs }] = await Promise.all([
-    db.from("candidate_profile").select(CONTACT).order("full_name"),
+    // Only active profiles: an inactive one is kept, but nobody works it.
+    db.from("candidate_profile").select(CONTACT).eq("status", "active").order("full_name"),
     db
       .from("job")
       .select("id, no, title, company, url")

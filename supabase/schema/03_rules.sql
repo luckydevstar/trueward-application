@@ -323,3 +323,54 @@ create trigger resume_job_prune
   for each row
   when (new.application_id is not null and old.application_id is null)
   execute function public.prune_spent_drafts();
+
+-- ===========================================================================
+-- Inactive profiles
+-- ===========================================================================
+
+/**
+ * Refuses new work for an inactive profile: a generation (resume_job) or an
+ * application, from any app — Tailor, the extension, Trueward Main. What was
+ * already recorded stays, and can still be updated; only starting something
+ * new, or pointing an application at the profile, is refused.
+ *
+ * Security INVOKER on purpose: the profile is read under the caller's own
+ * policies, so someone who can't see it learns nothing here — the row comes
+ * back empty, this steps aside, and RLS refuses the write as it always did.
+ * The pickers already hide inactive profiles; this is for a stale page or a
+ * client that didn't.
+ */
+create or replace function public.profile_must_be_active()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if new.profile_id is null then
+    return new;
+  end if;
+  if tg_op = 'UPDATE' and new.profile_id is not distinct from old.profile_id then
+    return new;
+  end if;
+  if exists (
+    select 1 from candidate_profile
+     where id = new.profile_id and status = 'inactive'
+  ) then
+    raise exception 'This profile is inactive. Its admin can make it active again in Trueward Admin.'
+      using errcode = 'check_violation';
+  end if;
+  return new;
+end;
+$$;
+
+-- Named to sort first among application's triggers, so an inactive profile
+-- is the reason given rather than a cooldown it never reached.
+drop trigger if exists application_active_profile on application;
+create trigger application_active_profile
+  before insert or update of profile_id on application
+  for each row execute function public.profile_must_be_active();
+
+drop trigger if exists resume_job_active_profile on resume_job;
+create trigger resume_job_active_profile
+  before insert or update of profile_id on resume_job
+  for each row execute function public.profile_must_be_active();

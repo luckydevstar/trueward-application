@@ -61,7 +61,7 @@ export default async function ModelLabPage() {
 
   const supabase = await createClient();
   const [profiles, settings, prompts, catalog, history, credit] = await Promise.all([
-    supabase.from("candidate_profile").select("id, full_name, profile").order("full_name"),
+    supabase.from("candidate_profile").select("id, full_name, profile").eq("status", "active").order("full_name"),
     supabase.from("generation_setting").select("model, reasoning, active_prompt_id").maybeSingle(),
     // Filtered here rather than in the query; see the Generation page.
     supabase.from("generation_prompt").select("*").order("created_at"),

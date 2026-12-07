@@ -81,6 +81,11 @@ type ProfileOption = Option & {
    * theirs to record for. Absent means workable.
    */
   workable?: boolean;
+  /**
+   * False for an inactive profile: its rows stay, and stay editable, but no
+   * new application is recorded for it (the database refuses one too).
+   */
+  active?: boolean;
 };
 
 type Props = {
@@ -337,9 +342,10 @@ export function ApplicationsGrid({
 
   /**
    * The profiles you may record for — all of them, except for a super admin,
-   * who records only for the ones assigned to themselves.
+   * who records only for the ones assigned to themselves, and never an
+   * inactive one.
    */
-  const workProfiles = useMemo(() => profiles.filter((p) => p.workable !== false), [profiles]);
+  const workProfiles = useMemo(() => profiles.filter((p) => p.workable !== false && p.active !== false), [profiles]);
   const unworkable = useMemo(
     () => new Set(profiles.filter((p) => p.workable === false).map((p) => p.id)),
     [profiles],
@@ -1142,7 +1148,7 @@ export function ApplicationsGrid({
         title="Applications"
         description={
           readOnly
-            ? "Every team's applications. Assign a profile to yourself on the Profiles page to record your own."
+            ? "Every team's applications. Choose “Work it myself” on a profile in Trueward Admin to record your own."
             : view === "active"
               ? "Add a record with the bar above the table. Drag a column by its grip to move it, by its edge to resize; double-click a row to edit it."
               : "Archived records are read-only. Restore one to edit it again."

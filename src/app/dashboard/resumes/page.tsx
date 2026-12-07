@@ -85,6 +85,9 @@ export default async function ResumesPage({ searchParams }: PageProps<"/dashboar
         const query = supabase
           .from("candidate_profile")
           .select("id, full_name, team_id, profile, company_context")
+          // Inactive profiles leave the picker; their saved resumes stay in
+          // the database, out of this page.
+          .eq("status", "active")
           .order("full_name");
         return everyTeam ? query : query.eq("team_id", teamId);
       })(),
@@ -148,7 +151,9 @@ export default async function ResumesPage({ searchParams }: PageProps<"/dashboar
   return (
     <ResumeBuilder
       profiles={parsed}
-      documents={documents.data ?? []}
+      // Only the resumes of profiles still offered: an inactive profile's
+      // saved resumes stay, out of the picker with it.
+      documents={(documents.data ?? []).filter((d) => parsed.some((p) => p.id === d.profile_id))}
       teamId={teamIdFor(actor) ?? ""}
       userId={actor.id}
       templates={allowedTemplates(actor.allowedTemplates)}

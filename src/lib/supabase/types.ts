@@ -72,12 +72,19 @@ export type CandidateProfileRow = Owned &
      */
     company_context: string | null;
     /**
+     * Whether anyone still works it. Inactive profiles keep their history but
+     * leave every picker, and the database refuses new work for them. Set in
+     * Trueward Admin, where profiles are kept.
+     */
+    status: "active" | "inactive";
+    /**
      * pgp_sym_encrypt ciphertext, surfaced by PostgREST as a hex string.
      *
      * Only ever selected to test it against null — "is an SSN on file?" — and
      * never sent to the browser. Reading the plaintext goes through the
-     * revealSsn server action, which holds the key and writes an audit entry;
-     * writing goes through setSsn. Neither path touches this column directly
+     * revealSsn server action — in Trueward Admin, since profiles moved there
+     * — which holds the key and writes an audit entry; writing goes through
+     * setSsn. Neither path touches this column directly
      * from client code.
      */
     ssn_encrypted: string | null;
@@ -290,6 +297,8 @@ type Defaulted =
   | "ssn_encrypted"
   // Optional on insert; the profile form sends it when filled.
   | "company_context"
+  // Every profile starts active.
+  | "status"
   // Columns the database defaults on the generation tables.
   | "active_prompt_id"
   | "active_research_prompt_id"

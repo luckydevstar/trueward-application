@@ -63,7 +63,7 @@ export async function runResumeJob(jobId: string): Promise<void> {
     }
     const profile = profileSchema.safeParse(row.profile);
     if (!profile.success) {
-      await finish({ status: "failed", error: "This profile doesn't satisfy the schema; fix it on the Profiles page." });
+      await finish({ status: "failed", error: "This profile doesn't satisfy the schema; fix it in Trueward Admin's Profiles." });
       return;
     }
 

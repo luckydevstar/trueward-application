@@ -1078,7 +1078,7 @@ export function ResumeBuilder({
           <Tooltip
             title={
               reviewOnly && !isExample
-                ? "Review only. Assign this profile to yourself on the Profiles page to work it."
+                ? "Review only. Choose “Work it myself” on this profile in Trueward Admin to work it."
                 : isExample
                   ? "The demo profile has no database row to attach a resume to."
                   : openDocument && !overwrites
@@ -1163,7 +1163,7 @@ export function ResumeBuilder({
                 <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                   {selectedProfile.hasCompanyContext
                     ? "Company context is on file and goes into generation."
-                    : "No company context on this profile yet — add one on the profile for better-targeted bullets."}
+                    : "No company context on this profile yet — its admin adds one in Trueward Admin, for better-targeted bullets."}
                 </Typography.Text>
               )}
 
@@ -1175,7 +1175,7 @@ export function ResumeBuilder({
                   description={
                     profiles.length
                       ? "Pick a real candidate above to build something you can save."
-                      : "No candidate has been assigned to you yet. Everything here works — style it, preview it, download the PDF — but saving needs a real profile. Ask an admin to assign one, or create one on the Profiles page."
+                      : "No candidate has been assigned to you yet. Everything here works — style it, preview it, download the PDF — but saving needs a real profile. Ask an admin to assign one, or add one in Trueward Admin."
                   }
                 />
               )}
@@ -1325,7 +1325,7 @@ export function ResumeBuilder({
                       !generation.enabled
                         ? "Generation is off — the super admin needs to set the OpenRouter key."
                         : reviewOnly && !isExample
-                          ? "Review only. Assign this profile to yourself on the Profiles page to generate for it."
+                          ? "Review only. Choose “Work it myself” on this profile in Trueward Admin to generate for it."
                           : isExample
                             ? "Pick a real candidate to generate for."
                             : !jobDescription.trim() && !pickedJobId
@@ -1619,7 +1619,7 @@ export function ResumeBuilder({
                   <Tooltip
                     title={
                       reviewOnly
-                        ? "Review only. Assign this profile to yourself on the Profiles page to track for it."
+                        ? "Review only. Choose “Work it myself” on this profile in Trueward Admin to track for it."
                         : !company.trim() || !jobUrl.trim()
                           ? "Enter the company and job URL to track it."
                           : "Downloads the PDF and adds it to Applications, with the file attached."

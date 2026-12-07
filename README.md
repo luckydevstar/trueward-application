@@ -290,12 +290,24 @@ same perceived speed without that.
 Three roles, one per layer:
 
 - the **super admin** runs the platform: adds and manages subadmins, reviews
-  every team's work, and corrects, removes or re-homes any team's profiles —
-  and can assign any profile to themselves and work it like a bidder
+  every team's work, and corrects, re-homes or — alone — removes any team's
+  profiles, and can assign any profile to themselves and work it like a bidder
 - a **subadmin** runs one team: its candidate profiles, the bidders they add,
   and which bidder works which profile
 - a **bidder** works the profiles assigned to them — tracks applications and
-  builds resumes — and reads the profile itself, read-only
+  builds resumes — and sees a profile's contact details in the extension
+
+**Profiles are kept in Trueward Admin** (admin.trueward.guru/profiles, its own
+repo): added, edited, assigned, set **active or inactive**, and — by the super
+admin only — removed. This app has no profile pages any more;
+`/dashboard/profiles/*` redirects there. Here, and in the extension and
+Trueward Main, people only *pick* the active profiles to work.
+
+An **inactive** profile (`candidate_profile.status`) keeps everything recorded
+for it — applications, resumes, library — and those can still be changed, but
+it leaves every picker, and `profile_must_be_active()` (part 3) refuses a new
+`resume_job` or `application` for it from any app. The check reads the profile
+as the caller, so someone who can't see it learns nothing from it.
 
 Records belong to a *team*, identified by a subadmin's id:
 
@@ -305,8 +317,8 @@ Records belong to a *team*, identified by a subadmin's id:
 
 | Role | Reads | Writes | Manages accounts |
 | --- | --- | --- | --- |
-| `super_admin` | **every team's records** | any team's profiles and their attachments (edit, delete — not create); moves profiles and whole teams between subadmins; applications and resumes **for profiles assigned to themselves**, filed in the profile's team | subadmins: add, edit, reset password, remove |
-| `subadmin` | everything in their own team | profiles, attachments, SSNs, assignments, blocklist, billing, any application or resume on the team | their own bidders |
+| `super_admin` | **every team's records** | any team's profiles and their attachments (edit, status, delete — not create; deleting a profile is theirs alone); moves profiles and whole teams between subadmins; applications and resumes **for profiles assigned to themselves**, filed in the profile's team | subadmins: add, edit, reset password, remove |
+| `subadmin` | everything in their own team | profiles (create, edit, status — not delete), attachments, SSNs, assignments, blocklist, billing, any application or resume on the team | their own bidders |
 | `bidder` | profiles assigned to them, their applications, applications and resumes on those profiles | applications and resumes, **for assigned profiles only** | — |
 
 A subadmin never sees another subadmin's team or people. Nobody changes an
@@ -389,13 +401,13 @@ functions a browser session can call.
 
 Candidate profiles are **opt-in** for bidders. Without a `profile_assignment`
 row a bidder sees no profile at all, so a new candidate stays private to the
-subadmin until deliberately routed. The subadmin assigns from the Profiles
-page, to their own bidders only — the policy checks both ends, the profile and
+subadmin until deliberately routed. The subadmin assigns from Profiles in
+Trueward Admin, to their own bidders only — the policy checks both ends, the profile and
 the person, belong to the team. The super admin sees the assignments but
 leaves them to the subadmin.
 
-The super admin can also assign a profile **to themselves** (Profiles →
-“Assigned to me”), in any team. It then opens in their resume builder and
+The super admin can also assign a profile **to themselves** (Profiles in
+Trueward Admin → “Work it myself”), in any team. It then opens in their resume builder and
 Applications add bar like a bidder's. The subadmin sees a “Super admin” tag
 on it but cannot remove it — that assignment is the super admin's to give up.
 Handing the profile to another subadmin keeps it; the bidders' assignments are
@@ -407,7 +419,7 @@ though those stay visible to them as history.
 
 ### Column widths, overflow and paging
 
-Both grids — applications and profiles — have resizable columns whose widths
+The applications grid has resizable columns whose widths
 persist to localStorage. Two things had to be true for a drag to mean anything.
 
 **The table layout.** rc-table chooses `table-layout: auto` when a table has
@@ -544,8 +556,9 @@ only in the server environment and never in the database, so a dump of
 
 Reading it takes three things at once: the subadmin role, a profile in their
 own team, and the key. The super admin audits the log across every team but
-does not decrypt. The reveal runs in a server action
-(`src/app/dashboard/profiles/ssn-actions.ts`) and appends to `ssn_access_log`,
+does not decrypt. The reveal runs in a server action in Trueward Admin, where
+profiles are kept (`src/app/(app)/profiles/ssn-actions.ts` there — the key is
+set on that project, not this one), and appends to `ssn_access_log`,
 which has no update or delete policy — the trail cannot be edited from the app.
 The plaintext never ships with the page; the field starts blank even when a
 number is on file.
@@ -903,6 +916,7 @@ database would never be called — the queue only drains on production.
 
 Set the environment variables from `.env.example` in the project settings, and
 turn off public sign-up in Supabase Auth (see *The first account*).
-`SUPABASE_SERVICE_ROLE_KEY`, `UPLOADTHING_TOKEN` and `APP_ENCRYPTION_KEY` must
-not carry the `NEXT_PUBLIC_` prefix — that prefix is what inlines a value into
+`SUPABASE_SERVICE_ROLE_KEY` and `UPLOADTHING_TOKEN` must
+not carry the `NEXT_PUBLIC_` prefix (nor `APP_ENCRYPTION_KEY`, which now
+belongs to Trueward Admin) — that prefix is what inlines a value into
 the browser bundle.

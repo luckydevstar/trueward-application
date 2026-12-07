@@ -88,7 +88,7 @@ export async function generateResumeContent(input: {
 
   const profile = profileSchema.safeParse(row.profile);
   if (!profile.success) {
-    return { ok: false, error: "This profile doesn't satisfy the schema; fix it on the Profiles page first." };
+    return { ok: false, error: "This profile doesn't satisfy the schema; fix it in Trueward Admin's Profiles first." };
   }
 
   const admin = createAdminClient();
@@ -198,7 +198,7 @@ export async function startResumeJob(
   if (!row) return { ok: false, error: "Profile not found." };
   if (!(await worksProfile(supabase, actor, row.id))) return { ok: false, error: NOT_ASSIGNED };
   if (!profileSchema.safeParse(row.profile).success) {
-    return { ok: false, error: "This profile doesn't satisfy the schema; fix it on the Profiles page first." };
+    return { ok: false, error: "This profile doesn't satisfy the schema; fix it in Trueward Admin's Profiles first." };
   }
 
   const staleBefore = new Date(Date.now() - JOB_STALE_MS).toISOString();

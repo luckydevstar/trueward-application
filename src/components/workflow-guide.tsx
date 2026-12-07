@@ -48,15 +48,15 @@ const STEPS: Record<UserRole, Step[]> = {
     },
     {
       title: "Hand profiles to subadmins",
-      body: "On Profiles, the Subadmin column moves a profile, with its history, to that team.",
-      href: "/dashboard/profiles",
-      cta: "Profiles",
+      body: "On Profiles in Trueward Admin, “Hand to…” moves a profile, with its history, to that team.",
+      href: "https://admin.trueward.guru/profiles",
+      cta: "Profiles in Admin",
     },
     {
       title: "Work a profile yourself (optional)",
-      body: "Switch on “Assigned to me” for a profile and it opens in your Resume builder, like a bidder’s.",
-      href: "/dashboard/profiles",
-      cta: "Profiles",
+      body: "Choose “Work it myself” on a profile in Trueward Admin and it opens in your Resume builder, like a bidder’s.",
+      href: "https://admin.trueward.guru/profiles",
+      cta: "Profiles in Admin",
     },
     {
       title: "Watch the spend",
@@ -74,27 +74,27 @@ const STEPS: Record<UserRole, Step[]> = {
     },
     {
       title: "Add a profile",
-      body: "The candidate’s identity, employers, dates and education. Set once; never rewritten by the model.",
-      href: "/dashboard/profiles/new",
+      body: "In Trueward Admin: the candidate’s identity, employers, dates and education. Set once; never rewritten by the model.",
+      href: "https://admin.trueward.guru/profiles/new",
       cta: "New profile",
     },
     {
       title: "Add company context",
       body: (
         <>
-          On the profile’s edit page, use <b>Copy prompt + employments</b>, run it in your AI
-          chat, and paste the research back into <b>Company context</b>. It tells the model what
-          each employer does.
+          On the profile’s edit page in Trueward Admin, use <b>Copy prompt + employments</b>, run
+          it in your AI chat, and paste the research back into <b>Company context</b>. It tells the
+          model what each employer does.
         </>
       ),
-      href: "/dashboard/profiles",
-      cta: "Profiles",
+      href: "https://admin.trueward.guru/profiles",
+      cta: "Profiles in Admin",
     },
     {
       title: "Assign it",
-      body: "The “Assigned to” column on Profiles decides which bidders can work it.",
-      href: "/dashboard/profiles",
-      cta: "Profiles",
+      body: "“Assign” on Profiles in Trueward Admin decides which bidders can work it. A profile nobody should work any more can be marked inactive there.",
+      href: "https://admin.trueward.guru/profiles",
+      cta: "Profiles in Admin",
     },
     {
       title: "Keep an eye on spend",

@@ -1,4 +1,4 @@
-import { managesTeam, type Actor, type UserRole } from "@/lib/roles";
+import type { Actor, UserRole } from "@/lib/roles";
 
 /**
  * Who may see and record what.
@@ -10,6 +10,7 @@ import { managesTeam, type Actor, type UserRole } from "@/lib/roles";
  *
  * Within a team, reach narrows by role:
  *   - subadmin  everything in their team, and the only one who changes it
+ *               (its profiles are kept in Trueward Admin, not here)
  *   - bidder    the profiles assigned to them (read-only), the applications
  *               and resumes they record against those
  *
@@ -74,11 +75,6 @@ export function canBrowseRecords(actor: Actor): boolean {
   return canRecord(actor) || seesAllTeams(actor);
 }
 
-/** Only the subadmin routes candidates to people. */
-export function canAssignProfiles(role: UserRole): boolean {
-  return managesTeam(role);
-}
-
 /**
  * Whether this actor may take a profile on themselves and work it like a
  * bidder: generate, save resumes, record applications.
@@ -88,15 +84,4 @@ export function canAssignProfiles(role: UserRole): boolean {
  */
 export function canSelfAssign(role: UserRole): boolean {
   return role === "super_admin";
-}
-
-/**
- * Whether this actor may create and edit candidate profiles.
- *
- * A bidder is deliberately absent: they write resume *content* against a
- * profile their subadmin keeps, never the person's identity. A super admin is
- * absent because they review.
- */
-export function canEditProfiles(role: UserRole): boolean {
-  return managesTeam(role);
 }

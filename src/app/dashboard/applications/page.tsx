@@ -61,7 +61,8 @@ export default async function ApplicationsPage({ searchParams }: PageProps<"/das
         .order("id", { ascending: false })
         .range(from, to),
     ),
-    supabase.from("candidate_profile").select("id, full_name, team_id").order("full_name"),
+    // Every profile, inactive ones too: their applications still show by name.
+    supabase.from("candidate_profile").select("id, full_name, team_id, status").order("full_name"),
     supabase.from("app_user").select("id, name, email"),
     supabase.from("blocked_company").select("normalized_name"),
     // A super admin records only for the profiles assigned to themselves.
@@ -104,6 +105,7 @@ export default async function ApplicationsPage({ searchParams }: PageProps<"/das
         label: p.full_name,
         teamId: p.team_id,
         workable: mine ? mine.has(p.id) : true,
+        active: p.status !== "inactive",
       }))}
       // Only people who actually appear in the visible rows: a filter listing
       // the whole team would offer options that select nothing.

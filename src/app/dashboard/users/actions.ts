@@ -275,7 +275,6 @@ export async function deleteUser(
   if (error) return { ok: false, error: error.message };
 
   revalidatePath("/dashboard/users");
-  revalidatePath("/dashboard/profiles");
   return { ok: true };
 }
 

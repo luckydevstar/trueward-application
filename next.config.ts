@@ -33,6 +33,18 @@ const nextConfig: NextConfig = {
         destination: "https://admin.trueward.guru/jobs",
         permanent: false,
       },
+      // Profiles are added, edited, set inactive and removed in Trueward
+      // Admin; this app only lets people pick the active ones to work.
+      {
+        source: "/dashboard/profiles",
+        destination: "https://admin.trueward.guru/profiles",
+        permanent: false,
+      },
+      {
+        source: "/dashboard/profiles/:path*",
+        destination: "https://admin.trueward.guru/profiles/:path*",
+        permanent: false,
+      },
     ];
   },
 };

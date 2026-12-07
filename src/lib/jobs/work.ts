@@ -27,7 +27,7 @@ export const HOURLY_LIMIT = Number(process.env.GENERATION_HOURLY_LIMIT ?? 60);
 
 export { MAX_JOB_DESCRIPTION };
 
-export const NOT_ASSIGNED = "Assign this profile to yourself on the Profiles page to work it.";
+export const NOT_ASSIGNED = "Choose “Work it myself” on this profile in Trueward Admin to work it.";
 
 /**
  * Whether the actor may work this profile, as opposed to only read it.

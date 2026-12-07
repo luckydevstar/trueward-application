@@ -26,7 +26,7 @@ export default async function JobsPage({ searchParams }: PageProps<"/dashboard/j
       .select("id, no, title, company, url, archived_at, created_at")
       .eq("created_by", actor.id)
       .order("no", { ascending: false }),
-    db.from("candidate_profile").select("id, full_name").order("full_name"),
+    db.from("candidate_profile").select("id, full_name").eq("status", "active").order("full_name"),
   ]);
 
   let profiles = allProfiles ?? [];

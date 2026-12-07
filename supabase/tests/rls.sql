@@ -2500,3 +2500,117 @@ select 'a deleted job takes its messages and to-dos' as check,
        (select count(*) from note_message where job_id = '00000000-0000-0000-0000-0000000009d1')
        + (select count(*) from note_todo where job_id = '00000000-0000-0000-0000-0000000009d1') = 0 as expect_true;
 reset role;
+
+\echo ''
+\echo '=== 31. Profiles: active or inactive, and who removes one ==='
+-- Admin h's team from section 29: profile 8fd, given back to h1 (8a1), who
+-- applies once while it's active. Admin i (8b0) is another team; 5a the
+-- superadmin.
+set role authenticated;
+set test.uid = '00000000-0000-0000-0000-0000000008a0';
+insert into profile_assignment (profile_id, user_id, team_id, assigned_by)
+values ('00000000-0000-0000-0000-0000000008fd', '00000000-0000-0000-0000-0000000008a1', app_team_id(), auth.uid());
+select 'a profile starts active' as check, status = 'active' as expect_true
+  from candidate_profile where id = '00000000-0000-0000-0000-0000000008fd';
+set test.uid = '00000000-0000-0000-0000-0000000008a1';
+insert into application (id, title, company, job_url, profile_id, team_id, created_by)
+values ('00000000-0000-0000-0000-0000000008ad', 'Backend Eng', 'Before Co', 'https://example.com/before',
+        '00000000-0000-0000-0000-0000000008fd', app_team_id(), auth.uid());
+set test.uid = '00000000-0000-0000-0000-0000000008a0';
+
+do $$
+begin
+  update candidate_profile set status = 'paused' where id = '00000000-0000-0000-0000-0000000008fd';
+  raise exception 'FAIL: an unknown status was stored';
+exception
+  when check_violation then raise notice 'PASS: a profile is active or inactive, nothing else';
+end
+$$;
+
+-- Neither the user who works it nor another team's admin can change it.
+set test.uid = '00000000-0000-0000-0000-0000000008a1';
+update candidate_profile set status = 'inactive' where id = '00000000-0000-0000-0000-0000000008fd';
+set test.uid = '00000000-0000-0000-0000-0000000008b0';
+update candidate_profile set status = 'inactive' where id = '00000000-0000-0000-0000-0000000008fd';
+set test.uid = '00000000-0000-0000-0000-0000000008a0';
+select 'only its admin or the superadmin sets the status' as check, status = 'active' as expect_true
+  from candidate_profile where id = '00000000-0000-0000-0000-0000000008fd';
+
+-- Its admin marks it inactive.
+update candidate_profile set status = 'inactive' where id = '00000000-0000-0000-0000-0000000008fd';
+select 'its admin marks it inactive' as check, status = 'inactive' as expect_true
+  from candidate_profile where id = '00000000-0000-0000-0000-0000000008fd';
+
+-- The user still sees it and what was recorded for it...
+set test.uid = '00000000-0000-0000-0000-0000000008a1';
+select 'an inactive profile keeps its history' as check,
+       (select count(*) from candidate_profile where id = '00000000-0000-0000-0000-0000000008fd') = 1
+       and (select count(*) from application where id = '00000000-0000-0000-0000-0000000008ad') = 1 as expect_true;
+
+-- ...but can't start anything new for it.
+do $$
+begin
+  insert into application (title, company, job_url, profile_id, team_id, created_by)
+  values ('Platform Eng', 'Inactive Co', 'https://example.com/inactive',
+          '00000000-0000-0000-0000-0000000008fd', app_team_id(), auth.uid());
+  raise exception 'FAIL: an application was recorded for an inactive profile';
+exception
+  when check_violation then raise notice 'PASS: no new application for an inactive profile';
+end
+$$;
+
+insert into job (id, created_by, title, description)
+values ('00000000-0000-0000-0000-0000000008cb', auth.uid(), 'Platform Eng', 'Run the platform.');
+do $$
+begin
+  insert into resume_job (profile_id, team_id, created_by, job_id)
+  values ('00000000-0000-0000-0000-0000000008fd', app_team_id(), auth.uid(),
+          '00000000-0000-0000-0000-0000000008cb');
+  raise exception 'FAIL: a generation started for an inactive profile';
+exception
+  when check_violation then raise notice 'PASS: no new generation for an inactive profile';
+end
+$$;
+
+-- What was recorded can still be changed.
+update application set title = 'Backend Engineer' where id = '00000000-0000-0000-0000-0000000008ad';
+select 'an earlier application can still be edited' as check, title = 'Backend Engineer' as expect_true
+  from application where id = '00000000-0000-0000-0000-0000000008ad';
+
+-- Someone who can't see the profile is refused by its policies, as before;
+-- the guard says nothing about a profile they can't see.
+set test.uid = '00000000-0000-0000-0000-0000000008b0';
+do $$
+begin
+  insert into application (title, company, job_url, profile_id, team_id, created_by)
+  values ('Spy', 'Inactive Co', 'https://example.com/spy',
+          '00000000-0000-0000-0000-0000000008fd', app_team_id(), auth.uid());
+  raise exception 'FAIL: another team filed an application against the profile';
+exception
+  when insufficient_privilege then raise notice 'PASS: the guard steps aside for a profile out of sight';
+  when check_violation then raise exception 'FAIL: the guard told another team the profile is inactive';
+end
+$$;
+
+-- The superadmin can set it too, on any team; active again, work resumes.
+set test.uid = '00000000-0000-0000-0000-00000000005a';
+update candidate_profile set status = 'active' where id = '00000000-0000-0000-0000-0000000008fd';
+set test.uid = '00000000-0000-0000-0000-0000000008a1';
+insert into application (title, company, job_url, profile_id, team_id, created_by)
+values ('Platform Eng', 'Active Again Co', 'https://example.com/active',
+        '00000000-0000-0000-0000-0000000008fd', app_team_id(), auth.uid());
+select 'active again, its user applies' as check, count(*) = 1 as expect_true
+  from application where company = 'Active Again Co';
+
+-- Removing a profile is the superadmin's alone.
+set test.uid = '00000000-0000-0000-0000-0000000008a0';
+insert into candidate_profile (id, full_name, profile, team_id, created_by)
+values ('00000000-0000-0000-0000-0000000008fc', 'To remove', '{}'::jsonb, app_team_id(), auth.uid());
+delete from candidate_profile where id = '00000000-0000-0000-0000-0000000008fc';
+select 'its admin can''t remove a profile' as check, count(*) = 1 as expect_true
+  from candidate_profile where id = '00000000-0000-0000-0000-0000000008fc';
+set test.uid = '00000000-0000-0000-0000-00000000005a';
+delete from candidate_profile where id = '00000000-0000-0000-0000-0000000008fc';
+select 'the superadmin can' as check, count(*) = 0 as expect_true
+  from candidate_profile where id = '00000000-0000-0000-0000-0000000008fc';
+reset role;

@@ -97,10 +97,12 @@ drop policy if exists candidate_profile_select on candidate_profile;
 create policy candidate_profile_select on candidate_profile
   for select using (in_team(team_id) and can_use_profile(id));
 
--- Profiles are the subadmin's to create and keep, and the super admin may
--- correct or remove any of them. A bidder reads the ones assigned to them and
--- edits none — they write resume content against a profile, never the
--- person's identity.
+-- Profiles are the subadmin's to create and keep — in Trueward Admin — and
+-- the super admin may correct any of them. Removing one is the super admin's
+-- alone: an admin marks a profile inactive instead (candidate_profile.status),
+-- which keeps its history. A bidder reads the ones assigned to them and edits
+-- none — they write resume content against a profile, never the person's
+-- identity.
 --
 -- The super admin's WITH CHECK admits any team, so moving a profile by
 -- rewriting team_id is stopped by a trigger instead (guard_profile_team() in
@@ -119,7 +121,7 @@ create policy candidate_profile_update on candidate_profile
 
 drop policy if exists candidate_profile_delete on candidate_profile;
 create policy candidate_profile_delete on candidate_profile
-  for delete using (is_super_admin() or (in_own_team(team_id) and is_subadmin()));
+  for delete using (is_super_admin());
 
 -- --- profile_assignment ---------------------------------------------------
 

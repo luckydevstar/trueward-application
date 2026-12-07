@@ -50,15 +50,17 @@ changes none, and the two helpers are how that is said once:
   stamp rows into any team. Pair it with the role that may write —
   `is_subadmin()` for anything a team manages.
 
-The super admin's writes are deliberate exceptions: updating and deleting any
-team's profiles and attachments (their policies say `is_super_admin() or …`),
+The super admin's writes are deliberate exceptions: updating any team's
+profiles and attachments (their policies say `is_super_admin() or …`), and
+deleting a profile, which is theirs alone (`candidate_profile_delete` is
+`is_super_admin()`; an admin marks one inactive instead),
 resumes and applications for a profile they assigned to themselves
 (`works_in_team(team_id, profile_id)` — the row joins the *profile's* team),
 and the two moves, `assign_profile_to_team()` and `transfer_team()`,
 `SECURITY DEFINER` functions with their own guard. A profile's `team_id`
 changes only inside those two — `guard_profile_team()` refuses a plain update
 — because a profile moved without its applications leaves the cooldown blind.
-SSNs stay with the team's subadmin (`canHandleSsn()`).
+SSNs stay with the team's subadmin (Trueward Admin's `ssn-actions.ts`).
 
 **A `BEFORE` trigger runs before RLS.** `enforce_application_cooldown()` is
 `SECURITY DEFINER` and its refusal names the company, date and applicant, so
@@ -76,6 +78,17 @@ It is a single module for a reason. This rule was previously written out
 inline on two pages; one of them handled `resume_builder` and forgot `bidder`,
 so a bidder's resume builder listed the whole team's candidates. If you need
 this rule somewhere new, call it — do not write a third copy.
+
+**Profiles are kept in Trueward Admin**, not here: created, edited,
+assigned, set active or inactive, and removed there; this app's
+`/dashboard/profiles/*` redirects to it. Here, in the extension's feed
+(`/api/ext/state`) and in Trueward Main, every *picker* lists only
+`status = 'active'` profiles; anything that only names a profile (the
+applications grid, interviews, usage) reads them all, because an inactive
+profile's history stays. `profile_must_be_active()` (part 3) refuses a new
+`resume_job` or `application` for an inactive profile from any client; it is
+security invoker on purpose, so it never speaks about a profile the caller
+can't see. A new picker must filter on status too.
 
 **Roles on screen are Superadmin, Admin and User**; the stored values stay
 `super_admin`, `subadmin` and `bidder`, which every policy names. An admin is
@@ -145,12 +158,13 @@ part 1; nothing was dropped. `npm run test:rls` covers the policies.
 
 ## Never widen the SSN path
 
-`ssn_encrypted` is selected in exactly two places, and only ever compared
-against null to answer "is one on file?". The plaintext has one way in
-(`setSsn`) and one way out (`revealSsn`), both in
-`src/app/dashboard/profiles/ssn-actions.ts`, both gated on the subadmin role
-and their own team, and the reveal appends to an audit table with no update or
-delete policy.
+`ssn_encrypted` is never selected: "is one on file?" is asked as a filter
+(`not ssn_encrypted is null`, count only) on Admin's profile edit page. The
+plaintext has one way in (`setSsn`) and one way out (`revealSsn`), both in
+**Trueward Admin**'s `src/app/(app)/profiles/ssn-actions.ts` since profiles
+moved there, both gated on the subadmin role and their own team, and the
+reveal appends to an audit table with no update or delete policy. This repo
+no longer has an SSN path; don't add one back.
 
 Do not add an `ssn` field to an ordinary profile update, do not return the
 plaintext from a page loader, and do not grant `reveal_ssn`/`store_ssn` back to

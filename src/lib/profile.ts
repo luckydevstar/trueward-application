@@ -117,10 +117,3 @@ export function buildProfileDocument(identity: ProfileIdentity): ResumeProfile {
     education: identity.education,
   });
 }
-
-/** Digits only, for display as ***-**-1234. */
-export function maskSsn(value: string | null | undefined): string {
-  const digits = (value ?? "").replace(/\D/g, "");
-  if (digits.length < 4) return "•••-••-••••";
-  return `•••-••-${digits.slice(-4)}`;
-}

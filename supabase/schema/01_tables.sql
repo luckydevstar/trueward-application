@@ -463,6 +463,18 @@ create index if not exists ssn_access_log_profile_idx
 -- render payload: it is source material, never printed on the resume.
 alter table candidate_profile add column if not exists company_context text;
 
+-- Whether anyone still works this profile. An inactive one is kept with all
+-- its history — applications, resumes, library — but drops out of every
+-- picker, and nobody can start a generation or record an application for it
+-- (profile_must_be_active() in part 3). Set in Trueward Admin, by the
+-- profile's admin or the superadmin; removing a profile is the superadmin's
+-- alone (candidate_profile_delete in part 4).
+alter table candidate_profile
+  add column if not exists status text not null default 'active';
+alter table candidate_profile drop constraint if exists candidate_profile_status_check;
+alter table candidate_profile add constraint candidate_profile_status_check
+  check (status in ('active', 'inactive'));
+
 -- --------------------------------------------------------------------------
 -- Resume generation — settings and the log
 --
