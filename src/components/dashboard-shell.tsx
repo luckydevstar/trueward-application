@@ -352,9 +352,10 @@ export function DashboardShell({ name, email, role, financeAccess = false, child
               {!narrow && <Typography.Text style={{ fontWeight: 500 }}>{name}</Typography.Text>}
             </button>
           </Dropdown>
+          <div className="tw-glow-line" aria-hidden style={{ position: "absolute", left: 0, right: 0, bottom: -1 }} />
         </Header>
 
-        <Content style={{ padding: narrow ? "16px 16px 32px" : "28px 32px 40px", minWidth: 0 }}>{children}</Content>
+        <Content className="tw-enter" style={{ padding: narrow ? "16px 16px 32px" : "28px 32px 40px", minWidth: 0 }}>{children}</Content>
       </Layout>
     </Layout>
   );

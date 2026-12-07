@@ -6,6 +6,7 @@ import { extractRouterConfig } from "uploadthing/server";
 import { uploadRouter } from "./api/uploadthing/core";
 import { Providers } from "./providers";
 import "./globals.css";
+import "./motion.css";
 
 const inter = Inter({ variable: "--font-sans", subsets: ["latin"] });
 
@@ -17,7 +18,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={inter.variable}>
-      <body>
+      <body className="tw-app">
         {/*
           Seeds the upload router's config into the initial HTML. Without it the
           first render of an upload control has to fetch /api/uploadthing before

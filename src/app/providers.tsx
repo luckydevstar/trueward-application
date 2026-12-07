@@ -4,6 +4,7 @@ import { AntdRegistry } from "@ant-design/nextjs-registry";
 import { App as AntdApp, ConfigProvider } from "antd";
 import type { ReactNode } from "react";
 
+import { showRipple } from "@/lib/ripple";
 import { theme } from "@/lib/theme";
 
 /**
@@ -18,7 +19,7 @@ import { theme } from "@/lib/theme";
 export function Providers({ children }: { children: ReactNode }) {
   return (
     <AntdRegistry>
-      <ConfigProvider theme={theme}>
+      <ConfigProvider theme={theme} wave={{ showEffect: showRipple }}>
         <AntdApp>{children}</AntdApp>
       </ConfigProvider>
     </AntdRegistry>

@@ -53,7 +53,7 @@ function NextCard({
 }) {
   return (
     <Link href={href} style={{ display: "block", height: "100%" }}>
-      <Card variant="borderless" className="tw-lift" style={{ height: "100%" }} styles={{ body: { padding: 20 } }}>
+      <Card variant="borderless" className="tw-shine" style={{ height: "100%" }} styles={{ body: { padding: 20 } }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, color: "#4f46e5", fontWeight: 600 }}>
           {icon}
           <span>{title}</span>
@@ -100,7 +100,7 @@ function Stat({
 }) {
   return (
     <Link href={href} aria-label={`${title}: ${value} — show them`} style={{ display: "block" }}>
-    <Card variant="borderless" className="tw-lift" styles={{ body: { padding: 20 } }}>
+    <Card variant="borderless" className="tw-shine" styles={{ body: { padding: 20 } }}>
       <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between" }}>
         <Statistic title={title} value={value} />
         <span

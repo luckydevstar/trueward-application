@@ -1,0 +1,193 @@
+/*
+ * Trueward motion — the suite's shared feel: a soft light that crosses
+ * primary buttons and highlighted surfaces, a ripple where you click, and
+ * small entrances. Never big: nothing moves more than a few pixels or lasts
+ * longer than a breath, and all of it stops for anyone who asks their system
+ * for less motion.
+ *
+ * The same file belongs in every Trueward app (with src/lib/ripple.ts, wired
+ * in through antd's ConfigProvider `wave`). Change them together.
+ *
+ * Scoped under .tw-app (on <body>), so these win over antd's own styles
+ * without !important.
+ */
+
+/* ---- Ripple: where the click landed (src/lib/ripple.ts adds the span) --- */
+
+.tw-app .ant-btn,
+.tw-app .ant-tag {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.tw-ripple {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+  background: currentColor;
+  opacity: 0.16;
+  transform: scale(0);
+  animation: tw-ripple 560ms cubic-bezier(0.2, 0.6, 0.3, 1) forwards;
+  z-index: -1;
+}
+
+.tw-app .ant-btn-variant-solid .tw-ripple {
+  background: #fff;
+  opacity: 0.34;
+}
+
+@keyframes tw-ripple {
+  to {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+
+/* A small control (a switch, a checkbox) gets a soft ring instead. */
+.tw-pulse {
+  animation: tw-pulse 480ms ease-out;
+}
+
+@keyframes tw-pulse {
+  from {
+    box-shadow: 0 0 0 0 rgba(99, 102, 241, 0.35);
+  }
+  to {
+    box-shadow: 0 0 0 7px rgba(99, 102, 241, 0);
+  }
+}
+
+/* ---- Shine: a light that crosses the primary button on hover ------------ */
+
+.tw-app .ant-btn.ant-btn-color-primary.ant-btn-variant-solid {
+  background-image:
+    linear-gradient(110deg, transparent 0%, transparent 38%, rgba(255, 255, 255, 0.38) 50%, transparent 62%, transparent 100%),
+    linear-gradient(135deg, #6366f1 0%, #7c3aed 100%);
+  background-size: 260% 100%, 100% 100%;
+  background-position: 130% 0, 0 0;
+  background-repeat: no-repeat;
+  border-color: transparent;
+  transition:
+    background-position 0.75s ease,
+    box-shadow 0.2s ease,
+    transform 0.15s ease;
+}
+
+.tw-app .ant-btn.ant-btn-color-primary.ant-btn-variant-solid:not(:disabled):hover {
+  background-image:
+    linear-gradient(110deg, transparent 0%, transparent 38%, rgba(255, 255, 255, 0.38) 50%, transparent 62%, transparent 100%),
+    linear-gradient(135deg, #6366f1 0%, #7c3aed 100%);
+  background-position: -30% 0, 0 0;
+  box-shadow: 0 8px 20px -10px rgba(99, 102, 241, 0.85);
+}
+
+.tw-app .ant-btn:not(:disabled):active {
+  transform: translateY(0.5px) scale(0.985);
+}
+
+/* ---- Shine on a surface: .tw-shine on a card, a tile, a header --------- */
+
+.tw-shine {
+  position: relative;
+  overflow: hidden;
+  transition:
+    transform 0.22s ease,
+    box-shadow 0.22s ease,
+    border-color 0.22s ease;
+}
+
+.tw-shine::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.6) 48%, rgba(238, 240, 255, 0.5) 52%, transparent 70%);
+  transform: translateX(-120%);
+  transition: transform 0.9s ease;
+}
+
+.tw-shine:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.04),
+    0 16px 32px -20px rgba(79, 70, 229, 0.45);
+  border-color: rgba(99, 102, 241, 0.28);
+}
+
+.tw-shine:hover::after {
+  transform: translateX(120%);
+}
+
+/* The bar's thin line of colour, drifting slowly. */
+.tw-glow-line {
+  height: 2px;
+  background: linear-gradient(90deg, #6366f1, #8b5cf6, #06b6d4, #8b5cf6, #6366f1);
+  background-size: 300% 100%;
+  animation: tw-drift 14s linear infinite;
+  opacity: 0.85;
+}
+
+@keyframes tw-drift {
+  to {
+    background-position: 300% 0;
+  }
+}
+
+/* ---- Entrances: content settles in, a few pixels, one after another ---- */
+
+.tw-enter > * {
+  animation: tw-enter 380ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+
+.tw-enter > *:nth-child(2) { animation-delay: 40ms; }
+.tw-enter > *:nth-child(3) { animation-delay: 80ms; }
+.tw-enter > *:nth-child(4) { animation-delay: 120ms; }
+.tw-enter > *:nth-child(5) { animation-delay: 160ms; }
+.tw-enter > *:nth-child(6) { animation-delay: 200ms; }
+.tw-enter > *:nth-child(n + 7) { animation-delay: 240ms; }
+
+@keyframes tw-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* A table row that was just added or changed glows once. */
+.tw-flash > td {
+  animation: tw-flash 1.6s ease-out;
+}
+
+@keyframes tw-flash {
+  from {
+    background: rgba(99, 102, 241, 0.12);
+  }
+}
+
+/* ---- Less motion, for whoever asks for it -------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .tw-ripple,
+  .tw-pulse,
+  .tw-glow-line,
+  .tw-enter > *,
+  .tw-flash > td {
+    animation: none !important;
+  }
+  .tw-shine,
+  .tw-shine::after,
+  .tw-app .ant-btn {
+    transition: none !important;
+  }
+  .tw-shine:hover {
+    transform: none;
+  }
+  .tw-shine::after {
+    display: none;
+  }
+}
