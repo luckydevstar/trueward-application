@@ -105,6 +105,25 @@ manages admins, users, admin kinds and finance managers. A
 self-update policy once let any account rewrite its own `created_by_id` — which
 is a bidder's team. Do not add one back.
 
+## Chat notes are their owner's alone
+
+`note_import`, `note_message` and `note_todo` (the Chat notes page,
+`/dashboard/notes`) are private to the person who pasted them. Their policies
+are `owner_id = auth.uid()` with no admin or super admin clause, and every
+read and write goes through the person's own session (`src/lib/notes/run.ts`,
+`src/app/dashboard/notes/actions.ts`). Don't add an admin read, don't read
+them with the service role, and don't count them on Usage or any dashboard.
+The model calls log to `resume_generation` as `notes-clean` / `notes-plan`
+with tokens and cost only: never the chat, a to-do or a conversation name.
+
+A message is recognised again by `fingerprint` (sha256 of `messageKey()` in
+`src/lib/notes/chat.ts`: author, day, normalised text), unique per owner, so a
+history pasted twice keeps each message once. Change `messageKey()` and every
+stored fingerprint stops matching: the next paste of an old chat duplicates
+it. A dismissed to-do is `status = 'dropped'`, not deleted, so its fingerprint
+keeps the same chat from bringing it back. `npm run test:notes` checks the
+pure parts.
+
 ## Never widen the SSN path
 
 `ssn_encrypted` is selected in exactly two places, and only ever compared

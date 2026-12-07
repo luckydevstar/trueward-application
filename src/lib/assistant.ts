@@ -11,6 +11,7 @@ import { ROLE_META } from "@/lib/roles";
 import { teamIdFor } from "@/lib/scope";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Db } from "@/lib/supabase/request";
+import { validZone } from "@/lib/time-zone";
 
 /*
  * The desktop clock's assistant (trueward-clock): plain questions, and
@@ -159,16 +160,6 @@ export async function askAssistant(db: Db, actor: CurrentActor, input: Assistant
 }
 
 /* ------------------------------------------------------------- context */
-
-function validZone(zone: string | null): string {
-  if (!zone) return "UTC";
-  try {
-    new Intl.DateTimeFormat("en-US", { timeZone: zone });
-    return zone;
-  } catch {
-    return "UTC";
-  }
-}
 
 function formatter(zone: string) {
   const date = new Intl.DateTimeFormat("en-US", { timeZone: zone, weekday: "short", month: "short", day: "numeric", year: "numeric" });

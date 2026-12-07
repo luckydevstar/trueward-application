@@ -2279,3 +2279,103 @@ select 'the admin deletes the application' as check, count(*) = 1 as expect_true
 reset role;
 select 'and its answers go with it' as check, count(*) = 0 as expect_true
   from application_answer where application_id = '00000000-0000-0000-0000-0000000008ac';
+
+\echo ''
+\echo '=== 30. Chat notes: their owner''s alone ==='
+-- h1 keeps notes; h2 is a teammate, h0 their admin, 5a the superadmin.
+set role authenticated;
+set test.uid = '00000000-0000-0000-0000-0000000008a1';
+insert into note_import (id, source, conversation, pasted_chars, kept)
+values ('00000000-0000-0000-0000-0000000009a1', 'slack', '#backend', 420, 2);
+insert into note_message (id, import_id, source, conversation, category, author, sent_on, sent_time, seq, body, fingerprint)
+values ('00000000-0000-0000-0000-0000000009b1', '00000000-0000-0000-0000-0000000009a1', 'slack', '#backend',
+        'Deploys', 'Dana', date '2026-12-07', time '09:15', 0, 'Can you rerun the migration tomorrow?',
+        repeat('a', 64));
+insert into note_todo (id, message_id, title, category, due_on, source, fingerprint)
+values ('00000000-0000-0000-0000-0000000009c1', '00000000-0000-0000-0000-0000000009b1',
+        'Rerun the migration', 'Deploys', date '2026-12-08', 'chat', repeat('b', 64));
+select 'the owner sees their notes' as check,
+       (select count(*) from note_message) = 1 and (select count(*) from note_todo) = 1 as expect_true;
+
+-- The same message pasted again is the same row.
+with again as (
+  insert into note_message (source, author, body, fingerprint, category)
+  values ('slack', 'Dana', 'Can you rerun the migration tomorrow?', repeat('a', 64), 'Deploys')
+  on conflict (owner_id, fingerprint) do nothing returning 1)
+select 'a repeated message adds nothing' as check, count(*) = 0 as expect_true from again;
+
+-- Typed-in to-dos have no fingerprint, and any number of them may.
+insert into note_todo (title) values ('Call the bank'), ('Call the bank');
+select 'typed-in to-dos need no fingerprint' as check, count(*) = 3 as expect_true from note_todo;
+
+with done as (update note_todo set status = 'done', done_at = now()
+               where id = '00000000-0000-0000-0000-0000000009c1' returning updated_at > created_at or updated_at = created_at)
+select 'the owner checks one off' as check, count(*) = 1 as expect_true from done;
+
+-- Nobody else: not a teammate, not their admin, not the superadmin.
+set test.uid = '00000000-0000-0000-0000-0000000008a2';
+select 'a teammate sees none of them' as check,
+       (select count(*) from note_import) + (select count(*) from note_message) + (select count(*) from note_todo) = 0
+       as expect_true;
+set test.uid = '00000000-0000-0000-0000-0000000008a0';
+select 'their admin sees none of them' as check,
+       (select count(*) from note_import) + (select count(*) from note_message) + (select count(*) from note_todo) = 0
+       as expect_true;
+with changed as (update note_todo set title = 'x' returning 1)
+select 'nor changes any' as check, count(*) = 0 as expect_true from changed;
+with gone as (delete from note_message returning 1)
+select 'nor deletes any' as check, count(*) = 0 as expect_true from gone;
+set test.uid = '00000000-0000-0000-0000-00000000005a';
+select 'the superadmin sees none of them' as check,
+       (select count(*) from note_import) + (select count(*) from note_message) + (select count(*) from note_todo) = 0
+       as expect_true;
+
+-- Nobody writes into someone else's notes, nor hangs a row on theirs.
+set test.uid = '00000000-0000-0000-0000-0000000008a2';
+do $$
+begin
+  insert into note_todo (owner_id, title) values ('00000000-0000-0000-0000-0000000008a1', 'Planted');
+  raise exception 'FAIL: a teammate put a to-do in someone else''s list';
+exception
+  when insufficient_privilege then raise notice 'PASS: to-dos go only into one''s own list';
+end
+$$;
+do $$
+begin
+  insert into note_todo (title, message_id) values ('Mine', '00000000-0000-0000-0000-0000000009b1');
+  raise exception 'FAIL: a to-do was hung on someone else''s message';
+exception
+  when insufficient_privilege then raise notice 'PASS: a to-do points only at one''s own message';
+end
+$$;
+do $$
+begin
+  insert into note_message (import_id, author, body, fingerprint)
+  values ('00000000-0000-0000-0000-0000000009a1', 'Me', 'Hi', repeat('c', 64));
+  raise exception 'FAIL: a message was filed under someone else''s paste';
+exception
+  when insufficient_privilege then raise notice 'PASS: a message points only at one''s own paste';
+end
+$$;
+-- The same fingerprint is a different row for a different person.
+with mine as (
+  insert into note_message (author, body, fingerprint)
+  values ('Dana', 'Can you rerun the migration tomorrow?', repeat('a', 64)) returning 1)
+select 'fingerprints are per person' as check, count(*) = 1 as expect_true from mine;
+
+-- A fingerprint is a sha256, nothing else.
+do $$
+begin
+  insert into note_message (author, body, fingerprint) values ('Me', 'Hi', 'not-a-hash');
+  raise exception 'FAIL: a malformed fingerprint was accepted';
+exception
+  when check_violation then raise notice 'PASS: fingerprints are sha256 hex';
+end
+$$;
+
+-- Deleting the paste keeps what it brought in.
+set test.uid = '00000000-0000-0000-0000-0000000008a1';
+delete from note_import where id = '00000000-0000-0000-0000-0000000009a1';
+select 'a deleted paste leaves its messages' as check, count(*) = 1 as expect_true
+  from note_message where import_id is null;
+reset role;

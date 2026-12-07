@@ -2,6 +2,7 @@
 
 import {
   AppstoreOutlined,
+  CommentOutlined,
   BarChartOutlined,
   BlockOutlined,
   CalendarOutlined,
@@ -18,7 +19,7 @@ import {
   UserOutlined,
   WalletOutlined,
 } from "@ant-design/icons";
-import { Avatar, Button, Drawer, Dropdown, Grid, Layout, Menu, Tag, Typography } from "antd";
+import { Avatar, Button, Drawer, Dropdown, Grid, Layout, Menu, Tag, Typography, type MenuProps } from "antd";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
@@ -54,42 +55,57 @@ export function DashboardShell({ name, email, role, financeAccess = false, child
   const items = [
     {
       key: "/dashboard",
+      group: "",
       icon: <AppstoreOutlined />,
       label: <Link href="/dashboard">Overview</Link>,
       title: "Overview",
     },
+    // Private to each person: pasted chats, cleaned, and the to-dos in them.
+    {
+      key: "/dashboard/notes",
+      group: "",
+      icon: <CommentOutlined />,
+      label: <Link href="/dashboard/notes">Chat notes</Link>,
+      title: "Chat notes",
+    },
     {
       key: "/dashboard/applications",
+      group: "Applying",
       icon: <ProfileOutlined />,
       label: <Link href="/dashboard/applications">Applications</Link>,
       title: "Applications",
     },
     {
       key: "/dashboard/interviews",
+      group: "Applying",
       icon: <CalendarOutlined />,
       label: <Link href="/dashboard/interviews">Interviews</Link>,
       title: "Interviews",
     },
     {
       key: "/dashboard/profiles",
+      group: "Applying",
       icon: <IdcardOutlined />,
       label: <Link href="/dashboard/profiles">Profiles</Link>,
       title: "Profiles",
     },
     {
       key: "/dashboard/resumes",
+      group: "Applying",
       icon: <FileTextOutlined />,
       label: <Link href="/dashboard/resumes">Resume builder</Link>,
       title: "Resume builder",
     },
     {
       key: "/dashboard/jobs",
+      group: "Applying",
       icon: <TableOutlined />,
       label: <Link href="/dashboard/jobs">Jobs</Link>,
       title: "Jobs",
     },
     {
       key: "/dashboard/blocklist",
+      group: "Applying",
       icon: <BlockOutlined />,
       label: <Link href="/dashboard/blocklist">Blocklist</Link>,
       title: "Blocklist",
@@ -98,6 +114,7 @@ export function DashboardShell({ name, email, role, financeAccess = false, child
       ? [
           {
             key: "/dashboard/users",
+      group: "Team",
             icon: <TeamOutlined />,
             label: <Link href="/dashboard/users">Users</Link>,
             title: "Users",
@@ -105,6 +122,7 @@ export function DashboardShell({ name, email, role, financeAccess = false, child
           // What generation has cost: a subadmin's team, or every team.
           {
             key: "/dashboard/usage",
+      group: "Team",
             icon: <BarChartOutlined />,
             label: <Link href="/dashboard/usage">Usage</Link>,
             title: "Usage",
@@ -116,6 +134,7 @@ export function DashboardShell({ name, email, role, financeAccess = false, child
       ? [
           {
             key: "admin",
+      group: "Other apps",
             icon: <ControlOutlined />,
             label: (
               <a href="https://admin.trueward.guru" target="_blank" rel="noreferrer">
@@ -131,6 +150,7 @@ export function DashboardShell({ name, email, role, financeAccess = false, child
       ? [
           {
             key: "finance",
+      group: "Other apps",
             icon: <WalletOutlined />,
             label: (
               <a href="https://finance.trueward.guru" target="_blank" rel="noreferrer">
@@ -146,6 +166,7 @@ export function DashboardShell({ name, email, role, financeAccess = false, child
       ? [
           {
             key: "/dashboard/generation",
+      group: "Platform",
             icon: <ExperimentOutlined />,
             label: <Link href="/dashboard/generation">Generation</Link>,
             title: "Generation",
@@ -213,12 +234,28 @@ export function DashboardShell({ name, email, role, financeAccess = false, child
     </Link>
   );
 
+  /*
+   * Sections, in the order the work happens: your own day, then applying,
+   * then running the team, then the other apps. Collapsed to icons, a
+   * section's name has no room, so a thin rule stands in for it.
+   */
+  const iconsOnly = collapsed && !narrow;
+  const menuItems: NonNullable<MenuProps["items"]> = [];
+  for (const [index, group] of [...new Set(items.map((item) => item.group))].entries()) {
+    const children = items
+      .filter((item) => item.group === group)
+      .map((item) => ({ key: item.key, icon: item.icon, label: item.label }));
+    if (!group) menuItems.push(...children);
+    else if (iconsOnly) menuItems.push({ type: "divider", key: `rule-${index}`, style: { margin: "8px 16px", borderColor: BRAND.line } }, ...children);
+    else menuItems.push({ type: "group", key: `group-${index}`, label: group, children });
+  }
+
   const menu = (
     <Menu
       theme="dark"
       mode="inline"
       selectedKeys={selected}
-      items={items.map((item) => ({ key: item.key, icon: item.icon, label: item.label }))}
+      items={menuItems}
       onClick={() => setDrawerOpen(false)}
       style={{ background: "transparent", borderInlineEnd: 0 }}
     />

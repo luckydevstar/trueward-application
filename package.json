@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "render:fixture": "tsx scripts/render-fixture.ts",
     "test:rls": "supabase/tests/run.sh",
-    "seed:user": "tsx scripts/seed-user.ts"
+    "seed:user": "tsx scripts/seed-user.ts",
+    "test:notes": "tsx scripts/notes-fixture.ts"
   },
   "dependencies": {
     "@ant-design/icons": "^6.3.2",

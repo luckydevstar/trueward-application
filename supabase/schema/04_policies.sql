@@ -575,6 +575,65 @@ begin
 end
 $$;
 
+-- ===========================================================================
+-- Chat notes: their owner's, and nobody else's
+--
+-- Not team records. No in_team(), no admin or super admin clause: a person's
+-- pasted chats and to-dos are read and written by that person only. The
+-- server writes nothing here with the service role either — every insert goes
+-- through the owner's own session, so these policies are the whole story.
+--
+-- A row may only point at its owner's other rows: the foreign keys are checked
+-- without RLS, so without the exists() clauses a to-do could be hung on
+-- someone else's message id (and a later embed would still hide it, but the
+-- link itself would say the id exists).
+-- ===========================================================================
+
+alter table note_import  enable row level security;
+alter table note_message enable row level security;
+alter table note_todo    enable row level security;
+
+drop policy if exists note_import_own on note_import;
+create policy note_import_own on note_import
+  for all to authenticated
+  using (owner_id = auth.uid())
+  with check (owner_id = auth.uid() and app_role() is not null);
+
+drop policy if exists note_message_own on note_message;
+create policy note_message_own on note_message
+  for all to authenticated
+  using (owner_id = auth.uid())
+  with check (
+    owner_id = auth.uid()
+    and app_role() is not null
+    and (import_id is null or exists (
+      select 1 from note_import i where i.id = import_id and i.owner_id = auth.uid()
+    ))
+  );
+
+drop policy if exists note_todo_own on note_todo;
+create policy note_todo_own on note_todo
+  for all to authenticated
+  using (owner_id = auth.uid())
+  with check (
+    owner_id = auth.uid()
+    and app_role() is not null
+    and (message_id is null or exists (
+      select 1 from note_message m where m.id = message_id and m.owner_id = auth.uid()
+    ))
+  );
+
+do $$
+begin
+  if exists (select 1 from pg_roles where rolname = 'authenticated') then
+    grant select, insert, update, delete on note_import, note_message, note_todo to authenticated;
+  end if;
+  if exists (select 1 from pg_roles where rolname = 'anon') then
+    revoke all on note_import, note_message, note_todo from anon;
+  end if;
+end
+$$;
+
 -- The files: a private bucket, `profile-files`, one folder per profile. Its
 -- policies on storage.objects are the tables' rules, keyed by the folder.
 -- Nothing in it has a public address; the apps hand out short-lived signed

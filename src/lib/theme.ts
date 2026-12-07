@@ -78,6 +78,10 @@ export const theme: ThemeConfig = {
       itemBorderRadius: 10,
       itemMarginInline: 10,
       itemHeight: 42,
+      // Section names in the sidebar: small, quiet, there to scan by.
+      darkGroupTitleColor: "rgba(143, 153, 179, 0.7)",
+      groupTitleFontSize: 11,
+      groupTitleLineHeight: "28px",
     },
     Table: {
       headerBg: "#141b2f",

@@ -1014,3 +1014,82 @@ update app_user set role = 'bidder' where role::text = 'resume_builder';
 alter table app_user drop constraint if exists app_user_role_retired;
 alter table app_user add constraint app_user_role_retired
   check (role::text <> 'resume_builder');
+
+-- ===========================================================================
+-- Chat notes
+--
+-- A person pastes a Slack or Teams conversation; it is cleaned — the
+-- timestamps, reactions, "joined the channel" lines and repeated copies taken
+-- out — and kept as messages by day and category, with the to-dos found in
+-- it. Everything here is its owner's alone: no admin, and not the superadmin,
+-- reads another person's notes (the policies in part 4 say owner only).
+--
+--   note_import   one paste: where from, and what cleaning it did
+--   note_message  one message, as it would read in the chat. `fingerprint`
+--                 (sha256 of author, day, time and the normalised text) is
+--                 unique per owner, so pasting an overlapping history again
+--                 adds only what is new.
+--   note_todo     something to do: found in a chat, suggested, or typed in.
+--                 A found one keeps its fingerprint too, so a re-paste
+--                 doesn't add it twice.
+--
+-- Deleting an account deletes its notes: they are nobody else's to keep.
+-- ===========================================================================
+
+create table if not exists note_import (
+  id           uuid primary key default gen_random_uuid(),
+  owner_id     uuid not null default auth.uid() references app_user (id) on delete cascade,
+  source       text not null default 'other' check (source in ('slack', 'teams', 'other')),
+  conversation text check (conversation is null or char_length(conversation) <= 200),
+  pasted_chars integer not null default 0 check (pasted_chars >= 0),
+  kept         integer not null default 0 check (kept >= 0),
+  duplicates   integer not null default 0 check (duplicates >= 0),
+  todos        integer not null default 0 check (todos >= 0),
+  created_at   timestamptz not null default now()
+);
+
+create index if not exists note_import_owner_idx on note_import (owner_id, created_at desc);
+
+create table if not exists note_message (
+  id           uuid primary key default gen_random_uuid(),
+  owner_id     uuid not null default auth.uid() references app_user (id) on delete cascade,
+  import_id    uuid references note_import (id) on delete set null,
+  source       text not null default 'other' check (source in ('slack', 'teams', 'other')),
+  conversation text check (conversation is null or char_length(conversation) <= 200),
+  category     text not null default 'General' check (char_length(btrim(category)) between 1 and 60),
+  author       text not null check (char_length(btrim(author)) between 1 and 120),
+  -- The day and the wall-clock time it was sent, as the chat showed them.
+  -- Either may be unknown when the paste didn't say.
+  sent_on      date,
+  sent_time    time,
+  -- Its place in the paste, for messages sharing a minute.
+  seq          integer not null default 0,
+  body         text not null check (char_length(btrim(body)) between 1 and 8000),
+  fingerprint  text not null check (fingerprint ~ '^[0-9a-f]{64}$'),
+  created_at   timestamptz not null default now()
+);
+
+create unique index if not exists note_message_fingerprint_key on note_message (owner_id, fingerprint);
+create index if not exists note_message_day_idx on note_message (owner_id, sent_on desc, sent_time, seq);
+
+create table if not exists note_todo (
+  id          uuid primary key default gen_random_uuid(),
+  owner_id    uuid not null default auth.uid() references app_user (id) on delete cascade,
+  message_id  uuid references note_message (id) on delete set null,
+  title       text not null check (char_length(btrim(title)) between 1 and 300),
+  detail      text check (detail is null or char_length(detail) <= 2000),
+  category    text not null default 'General' check (char_length(btrim(category)) between 1 and 60),
+  due_on      date,
+  priority    text not null default 'normal' check (priority in ('high', 'normal', 'low')),
+  status      text not null default 'open' check (status in ('open', 'done', 'dropped')),
+  source      text not null default 'manual' check (source in ('chat', 'suggested', 'manual')),
+  fingerprint text check (fingerprint is null or fingerprint ~ '^[0-9a-f]{64}$'),
+  done_at     timestamptz,
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now()
+);
+
+-- Not partial: an upsert names its conflict target, and only a plain unique
+-- index can be one. Typed-in to-dos have no fingerprint, and nulls never clash.
+create unique index if not exists note_todo_fingerprint_key on note_todo (owner_id, fingerprint);
+create index if not exists note_todo_open_idx on note_todo (owner_id, status, due_on);

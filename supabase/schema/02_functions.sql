@@ -1014,3 +1014,8 @@ exception when others then
   raise notice 'Could not schedule the resume queue (%). Enable pg_cron and pg_net, then run this part again.', sqlerrm;
 end
 $$;
+
+-- Chat notes keep their own updated_at (part 1, "Chat notes").
+drop trigger if exists note_todo_touch on note_todo;
+create trigger note_todo_touch before update on note_todo
+  for each row execute function public.touch_updated_at();
