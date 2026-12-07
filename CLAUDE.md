@@ -112,13 +112,28 @@ The tables are here (`note_job`, `note_import`, `note_message`, `note_todo`,
 (admin.trueward.guru/jobs, its own repo). An admin registers their jobs and
 each job is a workspace for its pasted Slack or Teams chats and to-dos.
 
-They are private to the person who made them. The policies are
-`owner_id = auth.uid()` with no admin or super admin read, and writes also
-need `is_admin()` and a job of the caller's own: a row can't be filed in
-someone else's job, or point at a message or paste in another job. Don't add
-an admin read, don't read them with the service role, and don't count them on
-Usage or any dashboard. The model calls log to `resume_generation` as
-`notes-clean` / `notes-plan` with tokens and cost only.
+The chats are private to the person who made them. The policies on
+`note_import`, `note_message` and `note_todo` are `owner_id = auth.uid()`
+with no admin or super admin read, and writes also need `is_admin()` and a
+job of the caller's own: a row can't be filed in someone else's job, or point
+at a message or paste in another job. Don't add an admin read to those, don't
+read them with the service role, and don't count them on Usage or any
+dashboard. The model calls log to `resume_generation` as `notes-clean` /
+`notes-plan` with tokens and cost only.
+
+**The job row itself is the one exception.** A job is also what the team
+earns from, so it carries its terms (type, pay, split, dates — "A job's
+terms" in part 1) and Finance's managers read every job
+(`note_job_finance_read`, `finance_is_manager()`, defined here and in
+trueward-finance's schema word for word — change both), for Admin's
+Earnings and Finance's job picker. The superadmin may correct a job's terms
+(`note_job_super_update`); nobody moves a job to another owner
+(`note_job_keep_owner()`). Because managers can read every job, **anything
+that lists or opens a job as a workspace must filter `owner_id` to the
+viewer** — the policy alone no longer narrows it to one's own. Finance's
+transactions name their job (`finance_transaction.job_id`, `on delete set
+null`, the name kept in `job_name`), so trueward-finance's schema runs after
+parts 1–4 and refuses otherwise.
 
 A message is recognised again by `fingerprint` (sha256 of author, day and
 normalised text — `messageKey()` in Admin's `src/lib/notes/chat.ts`), unique

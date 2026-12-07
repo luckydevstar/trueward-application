@@ -1024,12 +1024,15 @@ alter table app_user add constraint app_user_role_retired
 -- lines and repeated copies taken out) and kept as messages by day and
 -- topic, with the to-dos found in it. Trueward Admin is where this lives.
 --
--- Everything here is its owner's alone: no other admin, and not the
--- superadmin, reads another person's jobs or notes (part 4: owner only, and
--- only the superadmin and admins write).
+-- The chats are their owner's alone: no other admin, and not the superadmin,
+-- reads another person's pastes, messages or to-dos (part 4: owner only, and
+-- only the superadmin and admins write). The job itself is not: it is also
+-- what the team earns from, so whoever runs Trueward Finance reads every job
+-- and its terms, for Earnings, and the superadmin may correct them.
 --
---   note_job      one job: its name, client, the chat app it uses, and the
---                 owner's name in its chats (so their to-dos can be found)
+--   note_job      one job: its name, company, the chat app it uses, the
+--                 owner's name in its chats (so their to-dos can be found),
+--                 and its terms — what it is, what it pays, and when it ended
 --   note_import   one paste into a job: where from, what cleaning it did
 --   note_message  one message, as it would read in the chat. `fingerprint`
 --                 (sha256 of author, day and the normalised text) is unique
@@ -1161,3 +1164,73 @@ create index if not exists note_import_job_idx on note_import (job_id, created_a
 create index if not exists note_todo_job_idx on note_todo (job_id, status, due_on);
 -- Every open to-do of a person, across their jobs: the "today" list.
 create index if not exists note_todo_open_idx on note_todo (owner_id, status, due_on);
+
+-- ---------------------------------------------------------------------------
+-- A job's terms: what it is, what it pays, and how it ended
+--
+-- Filled in by the job's admin in Trueward Admin, and correctable by the
+-- superadmin. All optional — a job registered only for its chats has none —
+-- and none of them is money that moved: that is Trueward Finance's, whose
+-- transactions name the job they were for (finance_transaction.job_id).
+--
+--   engagement     'self', or 'collaboration' — a job shared with a partner
+--   share_pct      in a collaboration, what the job's owner takes: 60 for 6:4
+--   share_owner    and who that owner is: 'us' (our admin) or 'partner'
+--   job_type       'full_time' or 'contract'
+--   salary_*       the salary as agreed, per 'hour', 'month' or 'year'
+--   tax_pct        withheld; a contract's is usually 0
+--   client         (above) the company; `location` is where it is
+--   work           the kind of work: web development, architect, AI training
+--   skills         what the job uses: Java, JavaScript…
+--   pay_period     how often it pays: 'week', 'biweek', 'semimonth', 'month'
+--   pay_amount     what each payment is, before fees
+--   net_amount     what each payment brings in, after bank and other fees
+--   monthly_total  a month of it; null means net_amount × payments a month
+--                  (4 weekly, 2 every two weeks or twice a month, 1 monthly)
+--   ended_on, end_reason, note — the job's end, and anything else to say
+-- ---------------------------------------------------------------------------
+
+alter table note_job
+  add column if not exists engagement    text not null default 'self',
+  add column if not exists share_pct     numeric(5, 2),
+  add column if not exists share_owner   text,
+  add column if not exists job_type      text,
+  add column if not exists salary_amount numeric(14, 2),
+  add column if not exists salary_unit   text,
+  add column if not exists tax_pct       numeric(5, 2),
+  add column if not exists location      text,
+  add column if not exists work          text,
+  add column if not exists skills        text[] not null default '{}',
+  add column if not exists started_on    date,
+  add column if not exists pay_period    text,
+  add column if not exists pay_amount    numeric(14, 2),
+  add column if not exists net_amount    numeric(14, 2),
+  add column if not exists monthly_total numeric(14, 2),
+  add column if not exists note          text,
+  add column if not exists ended_on      date,
+  add column if not exists end_reason    text;
+
+alter table note_job drop constraint if exists note_job_terms_check;
+alter table note_job add constraint note_job_terms_check check (
+  engagement in ('self', 'collaboration')
+  and (share_pct is null or share_pct between 0 and 100)
+  and (share_owner is null or share_owner in ('us', 'partner'))
+  -- A split is a collaboration's: a job of one's own keeps all of it.
+  and (engagement = 'collaboration' or (share_pct is null and share_owner is null))
+  and (job_type is null or job_type in ('full_time', 'contract'))
+  and (salary_amount is null or salary_amount >= 0)
+  and (salary_unit is null or salary_unit in ('hour', 'month', 'year'))
+  and (tax_pct is null or tax_pct between 0 and 100)
+  and (location is null or char_length(location) <= 120)
+  and (work is null or char_length(work) <= 120)
+  and cardinality(skills) <= 40
+  and char_length(array_to_string(skills, ',')) <= 1000
+  and (pay_period is null or pay_period in ('week', 'biweek', 'semimonth', 'month'))
+  and (pay_amount is null or pay_amount >= 0)
+  and (net_amount is null or net_amount >= 0)
+  and (monthly_total is null or monthly_total >= 0)
+  and (note is null or char_length(note) <= 2000)
+  and (end_reason is null or char_length(end_reason) <= 500)
+  and (ended_on is not null or end_reason is null)
+  and (ended_on is null or started_on is null or ended_on >= started_on)
+);

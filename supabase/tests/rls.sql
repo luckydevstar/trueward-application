@@ -2357,10 +2357,91 @@ with changed as (update note_todo set title = 'x' returning 1)
 select 'nor changes any' as check, count(*) = 0 as expect_true from changed;
 with gone as (delete from note_job returning 1)
 select 'nor deletes a job' as check, count(*) = 0 as expect_true from gone;
+-- The superadmin runs Finance, so sees every job — but none of its chats.
 set test.uid = '00000000-0000-0000-0000-00000000005a';
-select 'the superadmin sees none of them' as check,
-       (select count(*) from note_job) + (select count(*) from note_import)
-       + (select count(*) from note_message) + (select count(*) from note_todo) = 0 as expect_true;
+select 'the superadmin sees the jobs, for Earnings' as check, count(*) = 2 as expect_true from note_job;
+select 'but none of their chats' as check,
+       (select count(*) from note_import) + (select count(*) from note_message)
+       + (select count(*) from note_todo) = 0 as expect_true;
+
+-- And corrects a job's terms...
+with fixed as (
+  update note_job
+     set engagement = 'collaboration', share_pct = 60, share_owner = 'partner', job_type = 'contract',
+         tax_pct = 0, pay_period = 'biweek', pay_amount = 2100, net_amount = 2000, skills = array['Java', 'React']
+   where id = '00000000-0000-0000-0000-0000000009d1'
+  returning owner_id)
+select 'the superadmin corrects a job''s terms' as check,
+       count(*) = 1 and bool_and(owner_id = '00000000-0000-0000-0000-0000000008a0') as expect_true from fixed;
+-- ...but never moves it to someone else.
+do $$
+begin
+  update note_job set owner_id = '00000000-0000-0000-0000-00000000005a'
+   where id = '00000000-0000-0000-0000-0000000009d1';
+  raise exception 'FAIL: a job was moved to another owner';
+exception
+  when check_violation then raise notice 'PASS: a job stays with its admin';
+end
+$$;
+with gone as (delete from note_job where owner_id <> auth.uid() returning 1)
+select 'nor deletes another''s job' as check, count(*) = 0 as expect_true from gone;
+do $$
+begin
+  insert into note_todo (owner_id, job_id, title)
+  values ('00000000-0000-0000-0000-00000000005a', '00000000-0000-0000-0000-0000000009d1', 'Planted');
+  raise exception 'FAIL: the superadmin put a to-do in someone else''s job';
+exception
+  when insufficient_privilege then raise notice 'PASS: reading a job is not writing into it';
+end
+$$;
+
+-- A finance manager reads every job too, and changes none.
+reset role;
+update app_user set finance_manager = true where id = '00000000-0000-0000-0000-0000000008b0';
+set role authenticated;
+set test.uid = '00000000-0000-0000-0000-0000000008b0';
+select 'a finance manager sees the jobs' as check, count(*) = 2 as expect_true from note_job;
+select 'and none of their chats' as check,
+       (select count(*) from note_import) + (select count(*) from note_message)
+       + (select count(*) from note_todo) = 0 as expect_true;
+with changed as (update note_job set tax_pct = 10 returning 1)
+select 'nor changes a job''s terms' as check, count(*) = 0 as expect_true from changed;
+reset role;
+update app_user set finance_manager = false where id = '00000000-0000-0000-0000-0000000008b0';
+set role authenticated;
+
+-- The terms hold together, whoever writes them.
+set test.uid = '00000000-0000-0000-0000-0000000008a0';
+do $$
+begin
+  update note_job set engagement = 'self' where id = '00000000-0000-0000-0000-0000000009d1';
+  raise exception 'FAIL: a job of one''s own kept a split';
+exception
+  when check_violation then raise notice 'PASS: only a collaboration has a split';
+end
+$$;
+do $$
+begin
+  update note_job set started_on = date '2026-11-01', ended_on = date '2026-10-01'
+   where id = '00000000-0000-0000-0000-0000000009d1';
+  raise exception 'FAIL: a job ended before it started';
+exception
+  when check_violation then raise notice 'PASS: a job ends after it starts';
+end
+$$;
+do $$
+begin
+  update note_job set end_reason = 'Contract over' where id = '00000000-0000-0000-0000-0000000009d1';
+  raise exception 'FAIL: an end reason without an end date was kept';
+exception
+  when check_violation then raise notice 'PASS: an end reason needs an end date';
+end
+$$;
+with ended as (
+  update note_job set engagement = 'self', share_pct = null, share_owner = null,
+                      started_on = date '2026-09-01', ended_on = date '2026-11-30', end_reason = 'Contract over'
+   where id = '00000000-0000-0000-0000-0000000009d2' returning 1)
+select 'the owner records how a job ended' as check, count(*) = 1 as expect_true from ended;
 
 -- Nobody writes into someone else's job.
 set test.uid = '00000000-0000-0000-0000-0000000008b0';

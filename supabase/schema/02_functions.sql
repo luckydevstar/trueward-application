@@ -1023,3 +1023,61 @@ create trigger note_job_touch before update on note_job
 drop trigger if exists note_todo_touch on note_todo;
 create trigger note_todo_touch before update on note_todo
   for each row execute function public.touch_updated_at();
+
+/**
+ * Whoever runs Trueward Finance: the superadmin, and the internal admins
+ * the superadmin made finance managers. Defined here too, word for word as
+ * in trueward-finance's schema.sql, because part 4 lets them read every job
+ * (for Earnings) and the two schemas run in either order up to that point.
+ * Change both.
+ */
+create or replace function public.finance_is_manager()
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1 from app_user
+     where id = auth.uid()
+       and (
+         role::text = 'super_admin'
+         or (role::text = 'subadmin' and coalesce(admin_kind, 'internal') = 'internal' and finance_manager)
+       )
+  )
+$$;
+
+/**
+ * A job stays with the admin who registered it. Its pastes, messages and
+ * to-dos are theirs (part 4 checks each against the job's owner), so a job
+ * handed to someone else would leave its own workspace pointing the wrong
+ * way. The superadmin may correct a job's terms (part 4), never move it.
+ */
+create or replace function public.note_job_keep_owner()
+returns trigger
+language plpgsql
+as $$
+begin
+  if new.owner_id is distinct from old.owner_id then
+    raise exception using errcode = 'check_violation', message = 'A job stays with the admin who registered it.';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists note_job_keep_owner on note_job;
+create trigger note_job_keep_owner before update of owner_id on note_job
+  for each row execute function public.note_job_keep_owner();
+
+do $$
+begin
+  revoke all on function public.finance_is_manager() from public;
+  if exists (select 1 from pg_roles where rolname = 'anon') then
+    revoke all on function public.finance_is_manager() from anon;
+  end if;
+  if exists (select 1 from pg_roles where rolname = 'authenticated') then
+    grant execute on function public.finance_is_manager() to authenticated;
+  end if;
+end
+$$;

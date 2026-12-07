@@ -579,7 +579,9 @@ $$;
 -- Chat notes: their owner's, and nobody else's
 --
 -- Not team records. No in_team(), no admin or super admin read: a person's
--- jobs, pasted chats and to-dos are read and changed by that person only.
+-- pasted chats and to-dos are read and changed by that person only. Their
+-- jobs are too, except that Finance's managers read every job, and the
+-- superadmin corrects its terms (below).
 -- Trueward Admin writes them through the person's own session, never the
 -- service role, so these policies are the whole story.
 --
@@ -603,6 +605,22 @@ create policy note_job_own on note_job
   for all to authenticated
   using (owner_id = auth.uid())
   with check (owner_id = auth.uid() and is_admin());
+
+-- The job — not its chats — is also what the team earns from. Whoever runs
+-- Finance reads every one, with its terms, for Earnings and to say which job
+-- a payment was for; the superadmin may correct any job's terms. Neither
+-- reaches a paste, a message or a to-do: those policies still ask for the
+-- job's owner. A job stays with its owner (note_job_keep_owner, part 2).
+drop policy if exists note_job_finance_read on note_job;
+create policy note_job_finance_read on note_job
+  for select to authenticated
+  using (finance_is_manager());
+
+drop policy if exists note_job_super_update on note_job;
+create policy note_job_super_update on note_job
+  for update to authenticated
+  using (is_super_admin())
+  with check (is_super_admin());
 
 drop policy if exists note_import_own on note_import;
 create policy note_import_own on note_import
