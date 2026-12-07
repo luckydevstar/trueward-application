@@ -50,6 +50,8 @@ export const theme: ThemeConfig = {
     colorBgElevated: "#182036",
     // Tooltips: a neutral slate rather than the blue antd derives from the base.
     colorBgSpotlight: "#29344f",
+    // Disabled fields: the same slate, not a derived blue.
+    colorBorderDisabled: "#29344f",
     borderRadius: 10,
     borderRadiusLG: 14,
     borderRadiusSM: 6,
