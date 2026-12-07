@@ -43,6 +43,14 @@ export type Interview = {
   interview_profile_id?: string | null;
   interview_job_url?: string | null;
   interviewer?: string | null;
+  /**
+   * The calendar's answers for this person: may change its time, details and
+   * files (a user, for their profiles' interviews), and may mark it, pick its
+   * handler and delete it (an admin of its team, or the super admin). Absent
+   * until the calendar's schema is re-run.
+   */
+  can_edit?: boolean;
+  can_manage?: boolean;
 };
 
 /**
@@ -81,13 +89,19 @@ function calendarProblem(error: { code?: string; message: string }): string {
     return "The calendar doesn't know that status yet — run the calendar's schema.sql again.";
   }
   if (error.code === "23503") return "That calendar, application or candidate isn't there any more. Reload and try again.";
-  if (error.code === "42501") return "Only subadmins and the super admin can book interviews on the calendar.";
+  // The calendar's guard writes its own sentence (status, handler, who
+  // booked it); a policy's refusal doesn't.
+  if (error.code === "42501") {
+    return error.message.includes("row-level security")
+      ? "You can't save that. Users book and change interviews for profiles assigned to them; admins their team's."
+      : error.message;
+  }
   return error.message;
 }
 
 /**
- * Marks how an interview went, on the calendar event. The calendar's own
- * policy decides who may: the event's creator, or the super admin.
+ * Marks how an interview went, on the calendar event. The calendar decides
+ * who may: an admin of its team, or the super admin.
  */
 export async function markInterview(eventId: string, status: InterviewStatus): Promise<string | null> {
   const { data, error } = await createClient()
@@ -96,7 +110,7 @@ export async function markInterview(eventId: string, status: InterviewStatus): P
     .eq("id", eventId)
     .select("id");
   if (error) return calendarProblem(error);
-  if (!(data as unknown[] | null)?.length) return "Only the event's creator or the super admin can mark it.";
+  if (!(data as unknown[] | null)?.length) return "Only an admin of this interview's team, or the super admin, can mark it.";
   return null;
 }
 
@@ -104,9 +118,9 @@ export async function markInterview(eventId: string, status: InterviewStatus): P
 export type Handler = { id: string; name: string; role: string };
 
 /**
- * Hands an interview to someone. Only the handler changes — who booked it,
- * and so who may change the event, stays as it was. The calendar's policy
- * decides who may: the event's creator, or the super admin.
+ * Hands an interview to someone. Only the handler changes — who booked it
+ * stays as it was. The calendar decides who may: an admin of its team, or
+ * the super admin.
  */
 export async function setHandler(eventId: string, handlerId: string): Promise<string | null> {
   const { data, error } = await createClient()
@@ -115,7 +129,7 @@ export async function setHandler(eventId: string, handlerId: string): Promise<st
     .eq("id", eventId)
     .select("id");
   if (error) return calendarProblem(error);
-  if (!(data as unknown[] | null)?.length) return "Only the event's creator or the super admin can change its handler.";
+  if (!(data as unknown[] | null)?.length) return "Only an admin of this interview's team, or the super admin, can change its handler.";
   return null;
 }
 
@@ -139,10 +153,11 @@ export type InterviewInput = {
 
 /**
  * Books an interview on the calendar, or changes one. The calendar's own
- * policies decide: anyone who can use the calendar books, as themselves
- * (created_by defaults to the caller), and only the event's creator or the
- * super admin changes it. Like markInterview, through the browser's client
- * with the table cast — the calendar's tables aren't in this app's types.
+ * policies decide: every account books, as themselves (created_by defaults to
+ * the caller) — a user only for profiles assigned to them, and pending; a
+ * user changes the interviews for their profiles, an admin their team's, the
+ * super admin any. Like markInterview, through the browser's client with the
+ * table cast — the calendar's tables aren't in this app's types.
  */
 export async function saveInterview(input: InterviewInput, eventId?: string): Promise<string | null> {
   const row = {
@@ -167,13 +182,13 @@ export async function saveInterview(input: InterviewInput, eventId?: string): Pr
     ? await events.update(row as never).eq("id", eventId).select("id")
     : await events.insert(row as never).select("id");
   if (error) return calendarProblem(error);
-  if (!(data as unknown[] | null)?.length) return "Only the event's creator or the super admin can change it.";
+  if (!(data as unknown[] | null)?.length) return "You can't change this interview.";
   return null;
 }
 
 /**
- * Deletes an interview's event; the calendar's policy decides who may — its
- * creator, or the super admin.
+ * Deletes an interview's event; the calendar's policy decides who may — an
+ * admin of its team, or the super admin.
  *
  * One with files attached is left to the calendar, whose delete removes the
  * stored files too. Deleted from here they would stay in storage with
@@ -191,7 +206,7 @@ export async function deleteInterview(eventId: string): Promise<string | null> {
   }
   const { data, error } = await supabase.from("calendar_event" as never).delete().eq("id", eventId).select("id");
   if (error) return calendarProblem(error);
-  if (!(data as unknown[] | null)?.length) return "Only the event's creator or the super admin can delete it.";
+  if (!(data as unknown[] | null)?.length) return "Only an admin of this interview's team, or the super admin, can delete it.";
   return null;
 }
 

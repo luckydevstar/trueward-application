@@ -62,8 +62,10 @@ export type InterviewRow = Interview & {
   candidate: string | null;
   /** The calendar the event is on, for the rows this person may change. */
   calendarId: string | null;
-  /** Whether this person may change the event: its creator, or the super admin. */
-  canMark: boolean;
+  /** Whether this person may change the event's time, details and files. */
+  canEdit: boolean;
+  /** Whether this person may mark it, pick its handler and delete it. */
+  canManage: boolean;
 };
 
 /** A location that's a link — a video call — opens; anything else is just shown. */
@@ -279,11 +281,13 @@ export function InterviewsSheet({
         disabled: !r.application?.jobId,
         onClick: () => r.application?.jobId && void showDescription(r.application.jobId),
       },
-      ...(booking && r.canMark
+      ...(booking && r.canEdit
         ? [
             { type: "divider" as const },
             { key: "edit", icon: <EditOutlined />, label: "Change it", onClick: () => openForm(r) },
-            { key: "delete", icon: <DeleteOutlined />, label: "Delete", danger: true, onClick: () => remove(r) },
+            ...(r.canManage
+              ? [{ key: "delete", icon: <DeleteOutlined />, label: "Delete", danger: true, onClick: () => remove(r) }]
+              : []),
           ]
         : []),
     ];
@@ -425,10 +429,10 @@ export function InterviewsSheet({
               title: "Handler",
               key: "handler",
               ellipsis: true,
-              // Whoever booked it until someone else is picked. Changed by
-              // those who may change the event; read by everyone else.
+              // Whoever booked it until someone else is picked. Picked by an
+              // admin of its team or the super admin; read by everyone else.
               render: (_, r) =>
-                r.canMark && handlers.length ? (
+                r.canManage && handlers.length ? (
                   <Select
                     size="small"
                     variant="borderless"
@@ -451,7 +455,7 @@ export function InterviewsSheet({
               key: "status",
               render: (_, r) => {
                 const value = r.status ?? "pending";
-                return r.canMark ? (
+                return r.canManage ? (
                   <Select<InterviewStatus>
                     size="small"
                     variant="borderless"

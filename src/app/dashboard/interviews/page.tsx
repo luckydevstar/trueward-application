@@ -31,9 +31,11 @@ type ApplicationBits = {
  * whoever works its candidate. Statuses are marked on the calendar event
  * itself, so the calendar and this page are the same record.
  *
- * The calendar's users — subadmins and the super admin — also book
- * interviews here, onto one of its calendars. Bidders can't use the
- * calendar, so they get no form.
+ * Everyone books interviews here too, onto one of the calendars they can
+ * see — a user only for the profiles assigned to them. What each may change
+ * on a row is the calendar's own answer (can_edit, can_manage): a user edits
+ * their profiles' interviews; an admin of its team, or the super admin, also
+ * marks it, picks its handler and deletes it.
  */
 export default async function InterviewsPage({ searchParams }: PageProps<"/dashboard/interviews">) {
   // `?event=` — the calendar's link back to one interview's row.
@@ -41,26 +43,26 @@ export default async function InterviewsPage({ searchParams }: PageProps<"/dashb
   const focus = typeof params.event === "string" ? params.event : null;
   const actor = await requireActor();
   const supabase = await createClient();
-  const books = isAdminRole(actor.role);
+  // Every account books; only admins pick handlers and set a status as they book.
+  const runs = isAdminRole(actor.role);
   // Same rule as every page that lists profiles, from the same place — see
-  // src/lib/profile-scope.ts. Asked only for someone who books.
-  const reach = books ? await profileReach(supabase, actor, teamIdFor(actor) ?? "") : null;
+  // src/lib/profile-scope.ts. A user names only their own profiles.
+  const reach = await profileReach(supabase, actor, teamIdFor(actor) ?? "");
 
   const [{ data }, calendars, profiles, handlers] = await Promise.all([
     // Empty, not an error, until the calendar's schema has been run.
     supabase.rpc("application_interviews" as never),
-    // In the calendar's own sidebar order. Not in this app's types.
-    books
-      ? supabase
-          .from("calendar_source" as never)
-          .select("id, name")
-          .order("position" as never)
-          .order("created_at" as never)
-      : null,
-    reach ? scopeToReach(supabase.from("candidate_profile").select("id, full_name").order("full_name"), reach, "id") : null,
+    // The calendars this person can see, in the calendar's own sidebar order.
+    // Not in this app's types.
+    supabase
+      .from("calendar_source" as never)
+      .select("id, name")
+      .order("position" as never)
+      .order("created_at" as never),
+    scopeToReach(supabase.from("candidate_profile").select("id, full_name").order("full_name"), reach, "id"),
     // Every account, for the Handler dropdown — the function returns them only
-    // to the calendar's users, who are the ones who can change a handler.
-    books ? supabase.rpc("interview_handlers" as never) : null,
+    // to admins and the super admin, the ones who can change a handler.
+    runs ? supabase.rpc("interview_handlers" as never) : null,
   ]);
   const interviews = (data ?? []) as Interview[];
 
@@ -70,8 +72,13 @@ export default async function InterviewsPage({ searchParams }: PageProps<"/dashb
   const profileIds = [
     ...new Set(interviews.flatMap((i) => (!i.application_id && i.interview_profile_id ? [i.interview_profile_id] : []))),
   ];
+  // Before the calendar's schema is re-run there are no can_edit/can_manage
+  // answers; until then, the rule it replaced: the booker or the super admin.
+  const fallback = (i: Interview) => actor.role === "super_admin" || i.created_by === actor.id;
+  const mayEdit = (i: Interview) => i.can_edit ?? fallback(i);
+  const mayManage = (i: Interview) => i.can_manage ?? fallback(i);
   // The calendar an event is on, to change it — for the rows this person may.
-  const changeable = interviews.filter((i) => actor.role === "super_admin" || i.created_by === actor.id);
+  const changeable = interviews.filter(mayEdit);
 
   const [{ data: applications }, { data: names }, placed] = await Promise.all([
     applicationIds.length
@@ -83,7 +90,7 @@ export default async function InterviewsPage({ searchParams }: PageProps<"/dashb
           .in("id", applicationIds)
       : { data: [] },
     profileIds.length ? supabase.from("candidate_profile").select("id, full_name").in("id", profileIds) : { data: [] },
-    books && changeable.length
+    changeable.length
       ? supabase
           .from("calendar_event" as never)
           .select("id, calendar_id")
@@ -99,8 +106,8 @@ export default async function InterviewsPage({ searchParams }: PageProps<"/dashb
   const rows = interviews.flatMap((i): InterviewRow[] => {
     const shared = {
       calendarId: calendarOf.get(i.event_id) ?? null,
-      // The calendar's rule for who may change an event: its creator, or the super admin.
-      canMark: actor.role === "super_admin" || i.created_by === actor.id,
+      canEdit: mayEdit(i),
+      canManage: mayManage(i),
     };
     if (!i.application_id) {
       return [
@@ -141,18 +148,16 @@ export default async function InterviewsPage({ searchParams }: PageProps<"/dashb
       rows={rows}
       focus={focus}
       handlers={((handlers?.data ?? []) as Handler[])}
-      canOpenCalendar={isAdminRole(actor.role)}
-      booking={
-        books
-          ? {
-              calendars: ((calendars?.data ?? []) as unknown as Array<{ id: string; name: string }>).map((c) => ({
-                id: c.id,
-                name: c.name,
-              })),
-              profiles: (profiles?.data ?? []).map((p) => ({ id: p.id, name: p.full_name })),
-            }
-          : null
-      }
+      // Every account opens the calendar now.
+      canOpenCalendar
+      booking={{
+        calendars: ((calendars.data ?? []) as unknown as Array<{ id: string; name: string }>).map((c) => ({
+          id: c.id,
+          name: c.name,
+        })),
+        profiles: (profiles.data ?? []).map((p) => ({ id: p.id, name: p.full_name })),
+        canSetStatus: runs,
+      }}
     />
   );
 }

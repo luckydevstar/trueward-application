@@ -20,6 +20,8 @@ import { applicationNo } from "@/lib/numbers";
 export type Booking = {
   calendars: Array<{ id: string; name: string }>;
   profiles: Array<{ id: string; name: string }>;
+  /** Whether a new booking's status may be set: admins and the super admin. */
+  canSetStatus: boolean;
 };
 
 type Values = {
@@ -367,8 +369,13 @@ export function InterviewForm({
           />
         </Form.Item>
 
-        <Form.Item name="status" label="Status">
+        <Form.Item
+          name="status"
+          label="Status"
+          extra={(row ? row.canManage : booking.canSetStatus) ? undefined : "Set by an admin of its team."}
+        >
           <Select<InterviewStatus>
+            disabled={!(row ? row.canManage : booking.canSetStatus)}
             options={INTERVIEW_STATUSES.map((o) => ({
               value: o,
               label: (
