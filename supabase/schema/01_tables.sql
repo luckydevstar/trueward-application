@@ -969,7 +969,7 @@ alter table app_user add constraint app_user_finance_manager_internal
 -- secret through the API.
 create table if not exists resume_queue_setting (
   id          boolean primary key default true check (id),
-  endpoint    text not null default 'https://application.trueward.guru/api/cron/resume-jobs',
+  endpoint    text not null default 'https://tailor-app.trueward.guru/api/cron/resume-jobs',
   last_run_at timestamptz
 );
 insert into resume_queue_setting (id) values (true) on conflict (id) do nothing;

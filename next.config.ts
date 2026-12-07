@@ -12,6 +12,23 @@ const nextConfig: NextConfig = {
     "/api/resume-jobs/*/pdf": ["./public/fonts/**/*"],
     "/api/resume-jobs/\\[id\\]/pdf": ["./public/fonts/**/*"],
   },
+
+  /*
+   * The app moved from application.trueward.guru to tailor-app.trueward.guru.
+   * Pages on the old address send people to the new one. /api does not move:
+   * installed extensions, the desktop clock and pg_cron's queue runner still
+   * call the old address, and none of them follow a redirect.
+   */
+  async redirects() {
+    return [
+      {
+        source: "/:path((?!api(?:/|$)|_next/).*)",
+        has: [{ type: "host", value: "application.trueward.guru" }],
+        destination: "https://tailor-app.trueward.guru/:path",
+        permanent: false,
+      },
+    ];
+  },
 };
 
 export default nextConfig;

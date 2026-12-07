@@ -56,7 +56,7 @@ export const STATUS: Record<InterviewStatus, { label: string; color: string }> =
   fail: { label: "Fail", color: "red" },
 };
 
-export const CALENDAR_URL = process.env.NEXT_PUBLIC_CALENDAR_URL ?? "https://calendar.trueward.guru";
+export const CALENDAR_URL = process.env.NEXT_PUBLIC_CALENDAR_URL ?? "https://interview.trueward.guru";
 
 /** The calendar, open on the interview's day with its dialog showing. */
 export const calendarLink = (interview: Pick<Interview, "event_id" | "starts_at">) =>
