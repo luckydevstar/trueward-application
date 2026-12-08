@@ -2348,7 +2348,7 @@ exception
 end
 $$;
 
--- Nobody else: not another admin, not the superadmin, not a user.
+-- Nobody else: not another admin, not a user. (The superadmin reads them; below.)
 set test.uid = '00000000-0000-0000-0000-0000000008b0';
 select 'another admin sees none of them' as check,
        (select count(*) from note_job) + (select count(*) from note_import)
@@ -2357,12 +2357,21 @@ with changed as (update note_todo set title = 'x' returning 1)
 select 'nor changes any' as check, count(*) = 0 as expect_true from changed;
 with gone as (delete from note_job returning 1)
 select 'nor deletes a job' as check, count(*) = 0 as expect_true from gone;
--- The superadmin runs Finance, so sees every job — but none of its chats.
+-- The superadmin sees every member's jobs and what's in them...
 set test.uid = '00000000-0000-0000-0000-00000000005a';
-select 'the superadmin sees the jobs, for Earnings' as check, count(*) = 2 as expect_true from note_job;
-select 'but none of their chats' as check,
-       (select count(*) from note_import) + (select count(*) from note_message)
-       + (select count(*) from note_todo) = 0 as expect_true;
+select 'the superadmin sees every member''s jobs' as check, count(*) = 2 as expect_true from note_job;
+select 'and their pastes, messages and to-dos' as check,
+       (select count(*) from note_import) > 0 and (select count(*) from note_message) > 0
+       and (select count(*) from note_todo) > 0 as expect_true;
+-- ...read-only.
+with changed as (update note_todo set title = 'x' where owner_id <> auth.uid() returning 1)
+select 'but ticks off or edits none of their to-dos' as check, count(*) = 0 as expect_true from changed;
+with changed as (update note_message set category = 'x' where owner_id <> auth.uid() returning 1)
+select 'nor refiles their messages' as check, count(*) = 0 as expect_true from changed;
+with gone as (delete from note_message where owner_id <> auth.uid() returning 1)
+select 'nor removes their messages' as check, count(*) = 0 as expect_true from gone;
+with gone as (delete from note_import where owner_id <> auth.uid() returning 1)
+select 'nor their pastes' as check, count(*) = 0 as expect_true from gone;
 
 -- And corrects a job's terms...
 with fixed as (

@@ -578,12 +578,13 @@ end
 $$;
 
 -- ===========================================================================
--- Chat notes: their owner's, and nobody else's
+-- Chat notes: their owner's to keep; the superadmin reads them
 --
--- Not team records. No in_team(), no admin or super admin read: a person's
--- pasted chats and to-dos are read and changed by that person only. Their
--- jobs are too, except that Finance's managers read every job, and the
--- superadmin corrects its terms (below).
+-- Not team records. No in_team(), no admin read: a person's pasted chats and
+-- to-dos are changed by that person only, and read by them and the
+-- superadmin, who sees what every member is working on. Their jobs are read
+-- by Finance's managers too, and the superadmin corrects a job's terms
+-- (below).
 -- Trueward Admin writes them through the person's own session, never the
 -- service role, so these policies are the whole story.
 --
@@ -623,6 +624,31 @@ create policy note_job_super_update on note_job
   for update to authenticated
   using (is_super_admin())
   with check (is_super_admin());
+
+-- The superadmin sees every member's jobs and their workspaces — pastes,
+-- messages, to-dos — read-only. Select policies only: the owner policies
+-- below still decide every insert, update and delete, so the superadmin
+-- can't change, file into or remove anything in another's job. Admins and
+-- finance managers still see only their own chats.
+drop policy if exists note_job_super_read on note_job;
+create policy note_job_super_read on note_job
+  for select to authenticated
+  using (is_super_admin());
+
+drop policy if exists note_import_super_read on note_import;
+create policy note_import_super_read on note_import
+  for select to authenticated
+  using (is_super_admin());
+
+drop policy if exists note_message_super_read on note_message;
+create policy note_message_super_read on note_message
+  for select to authenticated
+  using (is_super_admin());
+
+drop policy if exists note_todo_super_read on note_todo;
+create policy note_todo_super_read on note_todo
+  for select to authenticated
+  using (is_super_admin());
 
 drop policy if exists note_import_own on note_import;
 create policy note_import_own on note_import

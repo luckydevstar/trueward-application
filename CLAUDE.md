@@ -118,20 +118,23 @@ manages admins, users, admin kinds and finance managers. A
 self-update policy once let any account rewrite its own `created_by_id` — which
 is a bidder's team. Do not add one back.
 
-## Chat notes are their owner's alone
+## Chat notes are their owner's to keep; the superadmin reads them
 
 The tables are here (`note_job`, `note_import`, `note_message`, `note_todo`,
 "Chat notes, by job" in part 1); the app is Trueward Admin's Jobs
 (admin.trueward.guru/jobs, its own repo). An admin registers their jobs and
 each job is a workspace for its pasted Slack or Teams chats and to-dos.
 
-The chats are private to the person who made them. The policies on
-`note_import`, `note_message` and `note_todo` are `owner_id = auth.uid()`
-with no admin or super admin read, and writes also need `is_admin()` and a
-job of the caller's own: a row can't be filed in someone else's job, or point
-at a message or paste in another job. Don't add an admin read to those, don't
-read them with the service role, and don't count them on Usage or any
-dashboard. The model calls log to `resume_generation` as `notes-clean` /
+The chats are kept by the person who made them. The owner policies on
+`note_import`, `note_message` and `note_todo` are `owner_id = auth.uid()`,
+and writes also need `is_admin()` and a job of the caller's own: a row can't
+be filed in someone else's job, or point at a message or paste in another
+job. **The superadmin reads every member's jobs and their workspaces**
+(`note_*_super_read`, select only — the owner policies still decide every
+write, so they can't paste, tick off, refile or remove anything in another's
+job), which Admin's Jobs shows them read-only. No other read: don't add one
+for admins or finance managers, don't read them with the service role, and
+don't count them on Usage or any dashboard. The model calls log to `resume_generation` as `notes-clean` /
 `notes-plan` with tokens and cost only.
 
 **The job row itself is the one exception.** A job is also what the team
@@ -143,7 +146,9 @@ Earnings and Finance's job picker. The superadmin may correct a job's terms
 (`note_job_super_update`); nobody moves a job to another owner
 (`note_job_keep_owner()`). Because managers can read every job, **anything
 that lists or opens a job as a workspace must filter `owner_id` to the
-viewer** — the policy alone no longer narrows it to one's own. Finance's
+viewer** — the policy alone no longer narrows it to one's own — except for
+the superadmin, who sees everyone's on purpose; and anything that *writes*
+must check the job is the caller's own, never just readable. Finance's
 transactions name their job (`finance_transaction.job_id`, `on delete set
 null`, the name kept in `job_name`), so trueward-finance's schema runs after
 parts 1–4 and refuses otherwise.
